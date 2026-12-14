@@ -20,7 +20,7 @@ import { ThemeToggle } from "./theme";
 
 const links = [
   ["#how-it-works", "How it works", Path],
-  ["#calculator", "Earnings", Calculator],
+  ["#payouts", "Payouts & earnings", Calculator],
   ["#who-can-join", "Who can join", UsersThree],
   ["#practice", "Student benefits", GraduationCap],
   ["#faq", "FAQ", Question],

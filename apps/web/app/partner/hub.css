@@ -138,15 +138,19 @@
   border-radius: 50px;
 }
 .hub-copy h1 {
-  font-size: clamp(46px, min(5.38vw, 9vh), 100px);
+  font-size: clamp(34px, min(3.75vw, 6.4vh), 64px);
   font-weight: 700;
-  letter-spacing: -0.046em;
-  word-spacing: 0.035em;
-  line-height: 1.1;
-  margin: 22px 0 28px;
+  letter-spacing: -0.04em;
+  word-spacing: 0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+  margin: 20px 0 24px;
 }
 .hub-copy h1 > span {
   display: block;
+}
+.hub-copy h1 > span + span {
+  margin-top: 0.12em;
 }
 .hub-copy p {
   font-size: clamp(16px, min(1.36vw, 2.35vh), 23px);
@@ -276,7 +280,7 @@
     min-height: 0;
   }
   .hub-copy h1 {
-    font-size: 5.8vw;
+    font-size: clamp(30px, 4.4vw, 46px);
   }
   .hub-copy {
     padding-block: 44px;
@@ -305,8 +309,8 @@
     padding: 44px 0 22px;
   }
   .hub-copy h1 {
-    font-size: clamp(36px, 11vw, 63px);
-    margin: 16px 0 21px;
+    font-size: clamp(28px, 7.6vw, 46px);
+    margin: 16px 0 20px;
   }
   .hub-copy p {
     font-size: 16px;
@@ -706,8 +710,8 @@ html.hub-theme-change::view-transition-new(root) {
     padding-top: clamp(26px, 5svh, 52px);
   }
   .hub-copy h1 {
-    font-size: clamp(36px, 11.85vw, 65px);
-    letter-spacing: -0.055em;
+    font-size: clamp(28px, 7.6vw, 46px);
+    letter-spacing: -0.04em;
   }
   .hub-hero .hub-portrait {
     width: min(94%, 440px);

@@ -7,8 +7,8 @@ import { naira } from "@/lib/money";
 import { partnerPath, QUALIFY_LABEL, type PartnerPublicConfig } from "@/lib/partner-shared";
 
 export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; isSubdomain: boolean }) {
-  const [students, setStudents] = useState(120);
-  const [pct, setPct] = useState(25);
+  const [students, setStudents] = useState(100);
+  const [pct, setPct] = useState(20);
   const rate = cfg.show_rates_public ? cfg.per_student_kobo : null;
   const bonus = cfg.premium_commission;
   const upgrades = Math.round((students * pct) / 100);
@@ -35,7 +35,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
           <h2 className="hub-heading">{cfg.enabled ? "Your partner rewards" : "Registration is paused"}</h2>
           <p className="mt-4">
             {cfg.enabled
-              ? "See current rates and track qualified students in your partner dashboard."
+              ? "See current rates and track active students in your partner dashboard."
               : "Existing partners can still log in to check their accounts."}
           </p>
           {action}
@@ -52,14 +52,15 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
             What could your <em>class earn you?</em>
           </h2>
           <p className="hub-lead mx-auto max-w-2xl">
-            Start with one class or count your whole centre. Adjust the numbers to see your potential earnings.
+            Start with one class or count your whole centre. Adjust the numbers to estimate your activation rewards and
+            Premium commissions.
           </p>
         </Reveal>
         <Reveal index={1} className="hub-estimator">
           <div className="hub-controls">
             <div className="flex items-center justify-between gap-4">
               <label className="text-lg font-bold" htmlFor="students-range">
-                Qualified students
+                Active students
               </label>
               <span className="rounded-xl bg-info-soft px-4 py-2 text-xl font-bold text-on-info-soft tabular-nums">
                 {students.toLocaleString("en-NG")}
@@ -87,7 +88,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
               </strong>
             </div>
             <div className="hub-presets">
-              {[30, 150, 400, 800].map((n) => (
+              {[30, 100, 400, 800].map((n) => (
                 <button
                   key={n}
                   aria-pressed={students === n}
@@ -101,7 +102,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
             {perUpgrade > 0 && (
               <div className="mt-6 border-t pt-5">
                 <label className="flex justify-between gap-3 text-sm font-bold" htmlFor="premium-range">
-                  Premium upgrades{" "}
+                  Students who purchase Premium{" "}
                   <span>
                     {pct}% ({upgrades})
                   </span>
@@ -125,7 +126,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
               </div>
             )}
             <div className="mt-6 border-t pt-5">
-              <p className="text-base font-bold">{naira(rate)} per qualified student</p>
+              <p className="text-base font-bold">{naira(rate)} activation reward per active student</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {QUALIFY_LABEL[cfg.qualify_on].detail}
               </p>
@@ -159,11 +160,11 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
             </p>
             <div className="my-4 space-y-3 border-y border-white/25 py-4 text-sm">
               <p className="flex justify-between gap-2">
-                {students} students × {naira(rate)} <strong>{naira(base)}</strong>
+                <span>Activation ({students} × {naira(rate)})</span> <strong>{naira(base)}</strong>
               </p>
               {perUpgrade > 0 && (
                 <p className="flex justify-between gap-2">
-                  {upgrades} upgrades × {naira(perUpgrade)} <strong>+{naira(extra)}</strong>
+                  <span>Premium commission ({upgrades} × {naira(perUpgrade)})</span> <strong>+{naira(extra)}</strong>
                 </p>
               )}
             </div>

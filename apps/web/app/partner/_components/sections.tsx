@@ -13,8 +13,10 @@ import {
   ArrowUpRight,
   EnvelopeSimple,
   ChalkboardTeacher,
+  Crown,
   Desktop,
   Gift,
+  GraduationCap,
   Plus,
   ShareNetwork,
   UserPlus,
@@ -154,6 +156,159 @@ export function HowItWorks({ cfg }: Config) {
   );
 }
 
+export function HowPayoutsWork({ cfg }: Config) {
+  const rate = cfg.enabled && cfg.show_rates_public ? cfg.per_student_kobo : null;
+  const bonus = cfg.premium_commission;
+  const perUpgrade =
+    bonus.enabled && bonus.value
+      ? bonus.mode === "fixed"
+        ? bonus.value
+        : Math.round((cfg.sample_plan_kobo * bonus.value) / 100)
+      : 0;
+  const activationTotal = rate ? rate * 100 : null;
+  const premiumTotal = perUpgrade > 0 ? perUpgrade * 20 : null;
+
+  const principles = [
+    {
+      num: "01",
+      icon: GraduationCap,
+      title: "Active student rewards",
+      lead: "Partners earn when they bring active students onto SolutionTee CBT.",
+      detail:
+        rate != null
+          ? `Earn ${naira(rate)} for each referred student who qualifies. ${QUALIFY_LABEL[cfg.qualify_on].detail}`
+          : QUALIFY_LABEL[cfg.qualify_on].detail,
+    },
+    {
+      num: "02",
+      icon: Crown,
+      title: "Additional Premium commissions",
+      lead: "Partners earn additional commissions when those students purchase Premium.",
+      detail:
+        bonus.enabled && bonus.value
+          ? `Receive ${bonus.mode === "fixed" ? naira(bonus.value) : `${bonus.value}%`} extra on ${
+              bonus.scope === "every_payment" ? "every Premium payment" : "the first Premium subscription"
+            } your referred students buy.`
+          : "Whenever a referred student upgrades to Premium, partners earn an extra commission on top of their activation reward.",
+    },
+    {
+      num: "03",
+      icon: UsersThree,
+      title: "Built for everyone who reaches students",
+      lead: "The programme welcomes teachers, schools, tutorial centres, CBT centres, educational creators and student leaders.",
+      detail: `Free to join with no sales targets. Withdraw straight to any Nigerian bank once you reach ${naira(cfg.min_withdrawal_kobo)}.`,
+    },
+  ];
+
+  return (
+    <section id="payouts" className="hub-payouts st-sec">
+      <div className="hub-wrap">
+        <Reveal className="text-center">
+          <p className="hub-kicker">How payouts work</p>
+          <h2 className="hub-heading">
+            Two ways to earn, <em>built on three principles.</em>
+          </h2>
+          <p className="hub-lead mx-auto max-w-2xl">
+            Every active student you bring counts — and when students later upgrade to Premium, you earn again.
+          </p>
+        </Reveal>
+
+        <div className="hub-principles">
+          {principles.map(({ num, icon: Icon, title, lead, detail }, i) => (
+            <Reveal key={num} index={i} className="hub-principle">
+              <div className="flex items-center justify-between gap-3">
+                <span className="hub-principle-icon">
+                  <Icon size={24} weight="duotone" />
+                </span>
+                <span className="font-mono text-xs font-bold tracking-widest text-muted-foreground">{num}</span>
+              </div>
+              <h3>{title}</h3>
+              <p className="hub-principle-lead">{lead}</p>
+              <p className="hub-principle-detail">{detail}</p>
+            </Reveal>
+          ))}
+        </div>
+
+        <Reveal index={1} className="hub-worked">
+          <div className="hub-worked-story">
+            <span className="hub-worked-badge">Real-world payout example</span>
+            <h3>Suppose a teacher refers 100 students.</h3>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Here is exactly how both payout streams work together for one class or tutorial group:
+            </p>
+            <ol className="hub-worked-steps">
+              <li>
+                <b>100</b>
+                <div>
+                  <strong>All 100 register and complete their first CBT.</strong>
+                  <span>Every student enters the teacher’s code at sign-up and completes their first practice test.</span>
+                </div>
+              </li>
+              <li>
+                <b>20</b>
+                <div>
+                  <strong>20 subsequently purchase a Premium subscription.</strong>
+                  <span>Those 20 students later decide to unlock full Premium access on SolutionTee CBT.</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div className="hub-worked-math">
+            <p className="text-xs font-bold tracking-[0.12em] text-[#ffd37b] uppercase">What the teacher earns</p>
+            <div className="hub-worked-lines">
+              <div className="hub-worked-row">
+                <div>
+                  <strong>Activation reward for all 100 students</strong>
+                  <span>The teacher earns the activation reward for all 100 active students.</span>
+                </div>
+                <strong className="hub-worked-num tabular-nums">
+                  {activationTotal != null ? naira(activationTotal) : "100× reward"}
+                </strong>
+              </div>
+              <div className="hub-worked-row">
+                <div>
+                  <strong>Premium commission for the 20 paying students</strong>
+                  <span>The teacher also earns a Premium commission for the 20 paying students.</span>
+                </div>
+                <strong className="hub-worked-num text-[#74efbe] tabular-nums">
+                  {premiumTotal != null ? `+${naira(premiumTotal)}` : "+20× bonus"}
+                </strong>
+              </div>
+            </div>
+
+            <div className="hub-worked-total">
+              <div>
+                <span>Combined payout</span>
+                {activationTotal != null && (
+                  <small className="block text-xs text-blue-100/80">
+                    {premiumTotal != null
+                      ? `100 × ${naira(rate!)} + 20 × ${naira(perUpgrade)}`
+                      : `100 × ${naira(rate!)} activation reward + 20 Premium commissions`}
+                  </small>
+                )}
+              </div>
+              <strong className="tabular-nums">
+                {activationTotal != null
+                  ? premiumTotal != null
+                    ? naira(activationTotal + premiumTotal)
+                    : `${naira(activationTotal)} + bonus`
+                  : "Both streams paid"}
+              </strong>
+            </div>
+
+            <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-blue-100/85">
+              <Bank size={17} className="mt-0.5 shrink-0 text-[#ffd37b]" />
+              Withdraw straight to any Nigerian bank account from {naira(cfg.min_withdrawal_kobo)} (up to{" "}
+              {naira(cfg.max_daily_withdrawal_kobo)}/day).
+            </p>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 const audiences = [
   {
     title: "Teachers & schools",
@@ -162,13 +317,13 @@ const audiences = [
     tip: "Print your code on your next revision sheet. Ask students to take a timed mock and bring one tricky question to class.",
   },
   {
-    title: "CBT & tutorial centres",
+    title: "Tutorial & CBT centres",
     icon: Desktop,
     body: "Keep helping candidates long after registration day.",
     tip: "Put your flyer at the registration desk. If your school or centre uses shared computers, ask us about Trusted Centre mode.",
   },
   {
-    title: "Creators & student leaders",
+    title: "Educational creators & student leaders",
     icon: UsersThree,
     body: "Turn your study group into a practice community.",
     tip: "Post a weekly past question. Add your code to the answer so classmates and followers can practise more questions on their own.",
@@ -187,8 +342,8 @@ export function WhoCanJoin() {
           </h2>
         </div>
         <p>
-          From one private lesson to a school of hundreds, you can start with the students you already know. Choose a
-          group for a sharing idea.
+          The programme welcomes teachers, schools, tutorial centres, CBT centres, educational creators and student
+          leaders. Choose a group for a sharing idea.
         </p>
       </Reveal>
       <div className="hub-people">
@@ -248,7 +403,7 @@ export function PartnerFaq({ cfg }: Config) {
   const items = [
     [
       "Do my students need to buy Premium?",
-      "No. Your referral reward depends on the qualification step below. Students can start practising for free.",
+      "No. You earn the activation reward as soon as each student qualifies — even if they practise for free. If any of those students later purchase Premium, you also earn an additional Premium commission on top.",
     ],
     [
       "How do I know who has qualified?",

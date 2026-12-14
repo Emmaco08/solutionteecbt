@@ -10,6 +10,7 @@ import {
   BonusPerks,
   FinalCta,
   HowItWorks,
+  HowPayoutsWork,
   PartnerFaq,
   PartnerFooter,
   TrustStrip,
@@ -33,6 +34,7 @@ async function PartnerLandingContent() {
         <PartnerHero cfg={cfg} isSubdomain={isSub} />
         <TrustStrip cfg={cfg} />
         <HowItWorks cfg={cfg} />
+        <HowPayoutsWork cfg={cfg} />
         <EarningsCalculator cfg={cfg} isSubdomain={isSub} />
         <BonusPerks cfg={cfg} />
         <WhoCanJoin />

@@ -50,9 +50,9 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <GraduationCap size="1.7em" weight="fill" />
             </span>
             <div>
-              Qualified students
+              Active students
               <strong>
-                <Count value={120} />
+                <Count value={100} />
               </strong>
             </div>
           </div>
@@ -61,9 +61,9 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <Wallet size="1.65em" weight="fill" />
             </span>
             <div>
-              Estimated earnings
+              Activation rewards
               <strong>
-                <Count value={rate * 120} money />
+                <Count value={rate * 100} money />
               </strong>
             </div>
             <svg viewBox="0 0 64 34" width="4em" fill="none">
@@ -93,11 +93,11 @@ export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; is
             <Handshake size={20} weight="duotone" /> SolutionTee Partner Programme
           </div>
           <h1>
-            <span>Refer students.</span>
+            <span>Help students prepare better for exams.</span>
             <span className="text-[var(--hub-blue)]">
               Earn{" "}
-              <span className="relative">
-                rewards.
+              <span className="relative inline-block">
+                rewards
                 <svg className="hub-underline" viewBox="0 0 310 22" fill="none" aria-hidden="true">
                   <path
                     d="M4 17Q129 -8 304 12Q175 4 42 19"
@@ -107,18 +107,19 @@ export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; is
                     strokeLinejoin="round"
                   />
                 </svg>
-              </span>
+              </span>{" "}
+              as they learn.
             </span>
           </h1>
-          <p className="max-w-[490px] text-muted-foreground">
-            Give your students JAMB, WAEC and NECO practice they can take anywhere.{" "}
+          <p className="max-w-[520px] text-muted-foreground">
+            Give your students JAMB, WAEC and NECO CBT practice they can take anywhere.{" "}
             {rate != null ? (
               <>
                 Earn <strong className="text-foreground">₦{Math.round(rate / 100).toLocaleString("en-NG")}</strong> for
-                every student who qualifies with your code.
+                every active student who qualifies with your code — plus extra commissions when they upgrade to Premium.
               </>
             ) : (
-              "Get paid for every qualified student you refer."
+              "Earn activation rewards for every active student you bring, plus additional commissions when they purchase Premium."
             )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
