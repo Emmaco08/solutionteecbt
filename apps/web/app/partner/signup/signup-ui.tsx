@@ -1,14 +1,15 @@
 "use client";
+import { CodeInput } from "../_components/code-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, CheckCircle, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react";
+import { ArrowRight, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { ProfileFields, usePartnerProfile } from "../_components/profile-fields";
 import { partnerPath } from "@/lib/partner-shared";
 import { completePartnerRegistration } from "../actions";
-import { GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
+import { AuthInput, GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
 
 const INPUT_CLS = "hub-input";
 
@@ -23,10 +24,10 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [length, setLength] = useState(6);
 
-  async function handleStartSignup(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleStartSignup(e?: React.FormEvent) {
+    e?.preventDefault();
     setError("");
     if (fullName.trim().length < 2) {
       setError("Enter your full name.");
@@ -51,13 +52,20 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password, fullName: fullName.trim() }),
       });
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        codeLength?: number;
+        message?: string;
+        error?: string;
+      };
       if (!res.ok || !json.ok) {
         setError(json.error ?? "We could not start your registration. Try again.");
         setBusy(false);
         return;
       }
-      setInfo(json.message ?? `We sent a verification code to ${email.trim()}.`);
+      setLength(json.codeLength ?? 6);
+      setOtp("");
+      if (step === "verify") toast.success("Check your email for a new code.");
       setStep("verify");
     } catch {
       setError("Network error. Check your internet connection and try again.");
@@ -70,7 +78,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
     e.preventDefault();
     setError("");
     const code = otp.replace(/\D/g, "");
-    if (code.length < 6) {
+    if (code.length !== length) {
       setError("Enter the code sent to your email.");
       return;
     }
@@ -119,7 +127,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
           ? "Join Partner Hub for free and get your referral code."
           : step === "profile"
             ? "Help us understand how you reach students."
-            : "Enter the verification code from your inbox."
+            : "One last step to get your personal referral code."
       }
       isSubdomain={isSubdomain}
       footer={
@@ -158,7 +166,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
               <label htmlFor="p-name" className="mb-1.5 block text-xs font-bold text-foreground">
                 Your full name
               </label>
-              <input
+              <AuthInput
                 id="p-name"
                 type="text"
                 autoComplete="name"
@@ -175,7 +183,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
               <label htmlFor="p-email" className="mb-1.5 block text-xs font-bold text-foreground">
                 Email address
               </label>
-              <input
+              <AuthInput
                 id="p-email"
                 type="email"
                 required
@@ -192,14 +200,14 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
                 Password
               </label>
               <div className="relative">
-                <input
+                <AuthInput
                   id="p-password"
                   type={showPw ? "text" : "password"}
                   required
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="8+ characters with letters and numbers"
+                  placeholder="8+ characters, letters & numbers"
                   className={`${INPUT_CLS} hub-password`}
                 />
                 <button
@@ -238,48 +246,34 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
         </form>
       ) : (
         <form onSubmit={handleVerify} className="space-y-4">
-          {info ? (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#7FD8A6] bg-[#ECFAF2] p-3.5 text-sm text-[#0F6B3F]">
-              <CheckCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
-              <span>{info}</span>
-            </div>
-          ) : null}
-
-          <div>
-            <label htmlFor="p-otp" className="mb-1.5 block text-xs font-bold text-foreground">
-              Verification code
-            </label>
-            <input
-              id="p-otp"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={8}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              placeholder="123456"
-              className="hub-input text-center font-mono tracking-[.3em]"
-              required
-            />
-          </div>
-
+          <CodeInput value={otp} onChange={setOtp} length={length} email={email} />
           <button type="submit" disabled={busy} className="hub-btn w-full">
-            {busy ? "Activating your code…" : "Verify email"}
+            {busy ? "Verifying…" : "Verify email"}
             <ArrowRight size={16} weight="bold" />
           </button>
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setStep("form");
-              setOtp("");
-              setError("");
-            }}
-            className="w-full py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-          >
-            Change email or resend code
-          </button>
+          <div className="flex items-center justify-between gap-2 text-sm font-bold">
+            <button
+              type="button"
+              className="min-h-11 text-muted-foreground hover:underline"
+              disabled={busy}
+              onClick={() => {
+                setStep("form");
+                setOtp("");
+                setError("");
+              }}
+            >
+              Change email
+            </button>
+            <button
+              type="button"
+              className="min-h-11 text-[var(--hub-blue)] hover:underline"
+              disabled={busy}
+              onClick={() => void handleStartSignup()}
+            >
+              Resend code
+            </button>
+          </div>
         </form>
       )}
     </PartnerAuthShell>

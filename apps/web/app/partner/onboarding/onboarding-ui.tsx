@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ProfileFields, usePartnerProfile } from "../_components/profile-fields";
 import { partnerPath } from "@/lib/partner-shared";
 import { completePartnerRegistration, partnerSignOut } from "../actions";
-import { PartnerAuthShell } from "../_components/auth-shell";
+import { AuthInput, PartnerAuthShell } from "../_components/auth-shell";
 
 const INPUT_CLS = "hub-input";
 
@@ -75,7 +75,7 @@ export function PartnerOnboardingClient({
           <label htmlFor="po-name" className="mb-1.5 block text-xs font-bold text-foreground">
             Your full name
           </label>
-          <input
+          <AuthInput
             id="po-name"
             autoComplete="name"
             maxLength={120}

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
-import { GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
+import { AuthInput, GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
 
 const INPUT_CLS = "hub-input";
 
@@ -87,7 +87,7 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
             <label htmlFor="pl-email" className="mb-1.5 block text-xs font-bold text-foreground">
               Email address
             </label>
-            <input
+            <AuthInput
               id="pl-email"
               type="email"
               required
@@ -112,7 +112,7 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
               </Link>
             </div>
             <div className="relative">
-              <input
+              <AuthInput
                 id="pl-password"
                 type={showPw ? "text" : "password"}
                 required

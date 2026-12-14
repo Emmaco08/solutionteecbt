@@ -6,7 +6,7 @@ export function Brand({ isSubdomain }: { isSubdomain: boolean }) {
   return (
     <Link
       href={partnerPath("/", isSubdomain)}
-      className="inline-flex items-center gap-2 whitespace-nowrap font-bold tracking-[-.045em] text-[17px] sm:text-xl"
+      className="hub-brand inline-flex items-center gap-2 whitespace-nowrap font-bold tracking-[-.045em] text-[17px] sm:text-xl"
     >
       <Image src="/brand/favicon.svg" alt="" width={40} height={40} className="size-9 sm:size-10" />
       SolutionTee

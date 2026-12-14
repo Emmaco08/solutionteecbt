@@ -46,9 +46,9 @@ function DashboardSkeleton() {
           <div className="h-80 motion-safe:animate-pulse rounded-3xl bg-muted" />
           <div className="h-80 motion-safe:animate-pulse rounded-3xl bg-muted" />
         </div>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-28 motion-safe:animate-pulse rounded-2xl bg-muted" />
+        <div className="grid gap-5 lg:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-64 motion-safe:animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       </div>

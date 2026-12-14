@@ -12,7 +12,18 @@ import { ChannelBand } from "./_components/channel";
 export const metadata: Metadata = {
   title: { absolute: "SolutionTee CBT · JAMB, WAEC and NECO CBT practice" },
   description: "Practise JAMB, WAEC and NECO past questions in a real CBT, with every answer explained, video lessons and an AI tutor. Free to start.",
-  openGraph: { title: "SolutionTee CBT", description: "Practise like it’s the real exam. JAMB, WAEC and NECO CBT practice for Nigerian students.", siteName: "SolutionTee CBT" },
+  openGraph: {
+    type: "website",
+    url: "https://cbt.solutiontee.com/",
+    title: "Get ready for JAMB, WAEC and NECO with SolutionTee CBT",
+    description: "Try a timed mock exam, learn from every mistake and ask an AI tutor when you get stuck. Download free for Android or Windows.",
+    siteName: "SolutionTee CBT",
+    images: [{
+      url: "https://cbt.solutiontee.com/solutiontee-cbt-share.jpg",
+      type: "image/jpeg", width: 1200, height: 630,
+      alt: "SolutionTee CBT — practise JAMB, WAEC and NECO past questions. Download free.",
+    }],
+  },
 };
 
 /** cbt.solutiontee.com (the proxy serves this page at "/" on that host): landing page, D-114. */

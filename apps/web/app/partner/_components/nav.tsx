@@ -1,74 +1,122 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, List, X } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { motion, useScroll } from "motion/react";
+import {
+  ArrowRight,
+  Calculator,
+  CaretRight,
+  GraduationCap,
+  List,
+  Path,
+  Question,
+  UsersThree,
+  X,
+} from "@phosphor-icons/react";
 import { partnerPath } from "@/lib/partner-shared";
 import { Brand } from "./brand";
+import { ThemeToggle } from "./theme";
 
 const links = [
-  ["#how-it-works", "How it works"],
-  ["#calculator", "Earnings"],
-  ["#who-can-join", "Who can join"],
-  ["#faq", "FAQ"],
-];
+  ["#how-it-works", "How it works", Path],
+  ["#calculator", "Earnings", Calculator],
+  ["#who-can-join", "Who can join", UsersThree],
+  ["#practice", "Student benefits", GraduationCap],
+  ["#faq", "FAQ", Question],
+] as const;
 
 export function PartnerNav({ isSubdomain, enabled }: { isSubdomain: boolean; enabled: boolean }) {
   const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  // Let Next disable in-page smooth scrolling while it restores scroll on navigation.
+  const { scrollYProgress } = useScroll();
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.scrollBehavior;
     root.dataset.scrollBehavior = "smooth";
+    const wide = matchMedia("(min-width: 1200px)");
+    const resize = () => {
+      if (wide.matches) setOpen(false);
+    };
+    wide.addEventListener("change", resize);
     return () => {
+      wide.removeEventListener("change", resize);
       if (previous === undefined) delete root.dataset.scrollBehavior;
       else root.dataset.scrollBehavior = previous;
     };
   }, []);
+  const login = partnerPath("/login", isSubdomain);
+  const cta = enabled && (
+    <Link href={partnerPath("/signup", isSubdomain)} className="hub-btn" onClick={() => setOpen(false)}>
+      Become a partner <ArrowRight weight="bold" size={17} />
+    </Link>
+  );
   return (
-    <header
-      className="sticky top-0 z-40 border-b border-border bg-card"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          setOpen(false);
-          toggle.current?.focus();
-        }
-      }}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      <nav className="hub-wrap flex h-[70px] items-center justify-between lg:h-20" aria-label="Partner Hub">
+    <header className="hub-head sticky top-0 z-40 border-b border-border bg-card">
+      <nav className="hub-wrap flex items-center justify-between" aria-label="Partner Hub">
         <Brand isSubdomain={isSubdomain} />
-        <button
-          ref={toggle}
-          className="grid size-12 place-items-center lg:hidden"
-          aria-expanded={open}
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X size={24} /> : <List size={26} />}
-        </button>
-        <div data-open={open} className="hub-nav">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:gap-8">
-            {links.map(([href, label]) => (
-              <a className="hub-navlink" key={href} href={href} onClick={() => setOpen(false)}>
-                {label}
-              </a>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-5 max-lg:mt-3 lg:gap-7">
-            <Link className="py-3 font-bold hover:underline" href={partnerPath("/login", isSubdomain)}>
-              Log in
-            </Link>
-            {enabled && (
-              <Link className="hub-btn" href={partnerPath("/signup", isSubdomain)}>
-                Become a partner <ArrowRight weight="bold" size={17} />
-              </Link>
-            )}
-          </div>
+        <div className="hidden items-center gap-[clamp(16px,1.7vw,32px)] min-[1200px]:flex">
+          {links.map(([href, label]) => (
+            <a className="hub-navlink" key={href} href={href}>
+              {label}
+            </a>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 min-[1200px]:gap-5">
+          <ThemeToggle />
+          <Link href={login} className="hidden px-1 py-3 font-bold hover:underline sm:block">
+            Log in
+          </Link>
+          <div className="hidden min-[1200px]:block">{cta}</div>
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Trigger aria-label="Open menu" className="grid size-11 place-items-center min-[1200px]:hidden">
+              <List size={25} weight="bold" />
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Backdrop className="fixed inset-0 z-50 bg-navy-deep/60 transition-opacity duration-300 data-starting-style:opacity-0 data-ending-style:opacity-0" />
+              <Dialog.Popup className="hub hub-drawer">
+                <Dialog.Title className="sr-only">Partner Hub menu</Dialog.Title>
+                <div className="flex items-center justify-between border-b pb-5">
+                  <Brand isSubdomain={isSubdomain} />
+                  <Dialog.Close
+                    aria-label="Close menu"
+                    className="grid size-11 place-items-center rounded-full bg-muted"
+                  >
+                    <X size={20} weight="bold" />
+                  </Dialog.Close>
+                </div>
+                <nav className="my-5" aria-label="Sections">
+                  {links.map(([href, label, Icon], i) => (
+                    <a
+                      className="hub-enter flex items-center gap-4 rounded-2xl p-3 font-bold hover:bg-muted"
+                      key={href}
+                      style={{ animationDelay: `${60 + i * 55}ms` }}
+                      href={href}
+                      onClick={() => setOpen(false)}
+                    >
+                      <span className="grid size-11 place-items-center rounded-xl bg-info-soft text-on-info-soft">
+                        <Icon weight="duotone" size={23} />
+                      </span>
+                      {label}
+                      <CaretRight className="ml-auto text-subtle" />
+                    </a>
+                  ))}
+                </nav>
+                <div className="mt-auto grid gap-3 border-t pt-6">
+                  {cta}
+                  <Link className="hub-btn hub-outline" onClick={() => setOpen(false)} href={login}>
+                    Log in
+                  </Link>
+                </div>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
         </div>
       </nav>
+      <motion.div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-[var(--hub-blue)] motion-reduce:hidden"
+        style={{ scaleX: scrollYProgress }}
+      />
     </header>
   );
 }

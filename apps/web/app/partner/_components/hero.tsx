@@ -1,7 +1,8 @@
+import { HeroMotion, Count } from "./effects";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Calculator, CheckCircle, GraduationCap, Handshake, Wallet } from "@phosphor-icons/react/ssr";
-import { naira } from "@/lib/money";
+
 import { partnerPath, type PartnerPublicConfig } from "@/lib/partner-shared";
 
 export function Portrait({ rate }: { rate?: number | null }) {
@@ -49,7 +50,10 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <GraduationCap size="1.7em" weight="fill" />
             </span>
             <div>
-              Qualified students<strong>120</strong>
+              Qualified students
+              <strong>
+                <Count value={120} />
+              </strong>
             </div>
           </div>
           <div className="hub-example hub-rewards">
@@ -57,7 +61,10 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <Wallet size="1.65em" weight="fill" />
             </span>
             <div>
-              Estimated earnings<strong>{naira(rate * 120)}</strong>
+              Estimated earnings
+              <strong>
+                <Count value={rate * 120} money />
+              </strong>
             </div>
             <svg viewBox="0 0 64 34" width="4em" fill="none">
               <path
@@ -77,13 +84,13 @@ export function Portrait({ rate }: { rate?: number | null }) {
 }
 
 export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; isSubdomain: boolean }) {
-  const rate = cfg.show_rates_public ? cfg.per_student_kobo : null;
+  const rate = cfg.enabled && cfg.show_rates_public ? cfg.per_student_kobo : null;
   return (
-    <section className="hub-sky overflow-hidden">
+    <HeroMotion>
       <div className="hub-wrap hub-hero">
         <div className="hub-copy">
           <div className="hub-tag">
-            <Handshake size={20} weight="duotone" /> SolutionTee Partner Program
+            <Handshake size={20} weight="duotone" /> SolutionTee Partner Programme
           </div>
           <h1>
             <span>Refer students.</span>
@@ -104,11 +111,11 @@ export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; is
             </span>
           </h1>
           <p className="max-w-[490px] text-muted-foreground">
-            Help students prepare for JAMB, WAEC and NECO with SolutionTee CBT.{" "}
+            Give your students JAMB, WAEC and NECO practice they can take anywhere.{" "}
             {rate != null ? (
               <>
-                Earn <strong className="text-foreground">{naira(rate)}</strong> for every student who qualifies with
-                your referral code.
+                Earn <strong className="text-foreground">₦{Math.round(rate / 100).toLocaleString("en-NG")}</strong> for
+                every student who qualifies with your code.
               </>
             ) : (
               "Get paid for every qualified student you refer."
@@ -136,6 +143,6 @@ export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; is
         </div>
         <Portrait rate={rate} />
       </div>
-    </section>
+    </HeroMotion>
   );
 }

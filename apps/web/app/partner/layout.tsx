@@ -2,14 +2,14 @@ import "./hub.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: { default: "SolutionTee Partnering Hub", template: "%s · SolutionTee Partnering Hub" },
+  title: { default: "SolutionTee Partner Hub", template: "%s · SolutionTee Partner Hub" },
   description:
     "Partner with SolutionTee CBT to help JAMB, WAEC and NECO students practise smarter — and earn cash for every qualified student you bring.",
   openGraph: {
-    title: "SolutionTee Partnering Hub",
+    title: "SolutionTee Partner Hub",
     description:
-      "Turn your school, tutorial class, JAMB centre or community into recurring income while giving students Nigeria's cleanest CBT practice app.",
-    siteName: "SolutionTee Partnering Hub",
+      "Give students a way to practise for JAMB, WAEC and NECO. Get a personal referral code and earn rewards when they qualify.",
+    siteName: "SolutionTee Partner Hub",
   },
 };
 

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ThemeToggle } from "./theme";
+import { ArrowLeft, Check, Envelope, User, LockSimple } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
 
@@ -39,9 +40,9 @@ export function PartnerAuthShell({
       <aside className="hub-sky relative flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-0 lg:h-dvh">
         <div className="flex items-center justify-between px-[5vw] py-5 lg:py-10">
           <Brand isSubdomain={isSubdomain} />
-          <Link href={partnerPath("/", isSubdomain)} aria-label="Back to home" className="p-2 lg:hidden">
-            <ArrowLeft size={20} />
-          </Link>
+          <div className="lg:hidden">
+            <ThemeToggle />
+          </div>
         </div>
         <div className="my-auto hidden px-[5vw] py-6 lg:block">
           <p className="text-[clamp(36px,3.6vw,64px)] leading-[1.12] font-bold tracking-[-.045em]">
@@ -57,26 +58,29 @@ export function PartnerAuthShell({
           <Portrait />
         </div>
       </aside>
-      <div className="flex min-w-0 flex-col items-center justify-center px-[6vw] py-9 sm:py-12">
-        <div className="w-full max-w-[420px]">
-          <Link
-            className="mb-9 hidden items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground lg:inline-flex"
-            href={partnerPath("/", isSubdomain)}
-          >
-            <ArrowLeft size={16} weight="bold" /> Back to home
-          </Link>
+      <div className="hub-auth-pane">
+        <div className="mx-auto w-full max-w-[460px]">
+          <div className="hidden items-center justify-between lg:flex mb-6">
+            <Link
+              className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+              href={partnerPath("/", isSubdomain)}
+            >
+              <ArrowLeft size={16} weight="bold" />
+              Back to home
+            </Link>
+            <ThemeToggle />
+          </div>
           {step && steps && (
-            <div className="mb-6 flex items-center gap-4 text-xs font-bold text-[var(--hub-blue)]">
-              Step {step} of {steps}
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full origin-left rounded-full bg-current transition-transform duration-300"
-                  style={{ transform: `scaleX(${step / steps})` }}
-                />
-              </div>
-            </div>
+            <ol className="hub-steps-auth" aria-label="Progress">
+              {(steps === 3 ? ["Account", "Profile", "Verify"] : ["Email", "New password"]).map((name, i) => (
+                <li key={name} aria-current={step === i + 1 ? "step" : undefined} data-reached={step > i}>
+                  <span>{step > i + 1 ? <Check size={15} weight="bold" /> : i + 1}</span>
+                  {name}
+                </li>
+              ))}
+            </ol>
           )}
-          <div key={title} className="hub-enter">
+          <div key={title} className="hub-enter hub-form-panel">
             <h1
               ref={heading}
               tabIndex={-1}
@@ -84,11 +88,11 @@ export function PartnerAuthShell({
             >
               {title}
             </h1>
-            <p className="mt-3 mb-7 text-[15px] leading-relaxed break-words text-muted-foreground">{subtitle}</p>
+            <p className="mt-2 mb-6 text-[15px] leading-relaxed break-words text-muted-foreground">{subtitle}</p>
             {children}
           </div>
           {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
-          <p className="mt-8 border-t pt-5 text-center text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-6 border-t pt-4 text-center text-xs leading-relaxed text-muted-foreground">
             SolutionTee CBT is an independent exam-practice platform and is not affiliated with or endorsed by JAMB,
             WAEC or NECO.
           </p>
@@ -144,5 +148,15 @@ export function GoogleAuthButton({
       <img src="/third-party/google_g.png" alt="" className="size-5" />
       <span>{busy ? "Opening Google…" : label}</span>
     </button>
+  );
+}
+
+export function AuthInput(props: React.ComponentProps<"input">) {
+  const Icon = props.autoComplete === "name" ? User : props.type === "email" ? Envelope : LockSimple;
+  return (
+    <div className="hub-field">
+      <Icon size={20} aria-hidden="true" />
+      <input {...props} />
+    </div>
   );
 }

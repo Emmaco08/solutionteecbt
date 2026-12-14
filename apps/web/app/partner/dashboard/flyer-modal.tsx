@@ -1,158 +1,286 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PartnerDialog } from "./partner-dialog";
-import { DownloadSimple } from "@phosphor-icons/react";
+import { DownloadSimple, Copy, ShareNetwork } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
-export function PartnerFlyerModal({
-  open,
-  onClose,
-  partnerName,
-  orgName,
-  referralCode,
-  discountPct,
-}: {
-  open: boolean;
-  onClose: () => void;
-  partnerName: string;
-  orgName: string | null;
-  referralCode: string;
-  discountPct: number | null;
-}) {
-  const preview = useRef<HTMLCanvasElement>(null);
+type Details = { partnerName: string; orgName: string | null; referralCode: string; discountPct: number | null };
+export function invitation(code: string, discount: number | null) {
+  return `Getting ready for JAMB, WAEC or NECO? Try a timed mock on SolutionTee CBT. Practise past questions, check the answers you missed and ask the AI tutor for help.\n\nDownload free for Android or Windows 👇\nhttps://cbt.solutiontee.com/\n\nEnter my referral code ${code} when you sign up${discount ? ` to get ${discount}% off Premium` : ""}.`;
+}
 
-  function draw(canvas: HTMLCanvasElement | null) {
-    if (!canvas) return;
-    canvas.width = 1080;
-    canvas.height = 1350;
-    const font = getComputedStyle(canvas).fontFamily;
-    const ctx = canvas.getContext("2d");
+async function asset(src: string) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+function draw(
+  canvas: HTMLCanvasElement,
+  portrait: HTMLImageElement,
+  logo: HTMLImageElement,
+  details: Details,
+  teacher: boolean,
+  status: boolean,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw Error("Canvas unavailable");
+  const font = getComputedStyle(canvas).fontFamily;
+  const h = canvas.height,
+    navy = "#071d42",
+    blue = "#165bce",
+    gold = "#ffc03d",
+    ink = teacher ? navy : "#fff";
+  const paper = ctx.createLinearGradient(0, 0, 940, h);
+  paper.addColorStop(0, teacher ? "#f9fcff" : "#051933");
+  paper.addColorStop(1, teacher ? "#a8ceff" : "#124da9");
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, 1080, h);
+  function box(x: number, y: number, w: number, height: number, r: number, color: string) {
     if (!ctx) return;
-
-    // Deep navy background
-    ctx.fillStyle = "#06132B";
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    // Subtle radial highlight
-    const g1 = ctx.createRadialGradient(220, 180, 20, 220, 180, 560);
-    g1.addColorStop(0, "rgba(37, 99, 179, 0.35)");
-    g1.addColorStop(1, "rgba(6, 19, 43, 0)");
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    const g2 = ctx.createRadialGradient(900, 1120, 20, 900, 1120, 500);
-    g2.addColorStop(0, "rgba(242, 178, 51, 0.22)");
-    g2.addColorStop(1, "rgba(6, 19, 43, 0)");
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, 0, 1080, 1350);
-
-    // Outer frame
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
-    ctx.lineWidth = 3;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(56, 56, 968, 1238, 42);
-    ctx.stroke();
-
-    // Brand heading
-    ctx.fillStyle = "#F2B233";
-    ctx.font = "700 32px " + font;
-    ctx.textAlign = "center";
-    ctx.fillText("SOLUTIONTEE CBT", 540, 155);
-
-    ctx.fillStyle = "#C9D5EA";
-    ctx.font = "500 24px " + font;
-    ctx.fillText("JAMB UTME · WAEC WASSCE · NECO SSCE", 540, 202);
-
-    // Main title
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 64px " + font;
-    ctx.fillText("Practise Like It's", 540, 325);
-    ctx.fillStyle = "#F2B233";
-    ctx.fillText("The Real Exam", 540, 405);
-
-    // Subtitle
-    ctx.fillStyle = "#DCE4F2";
-    ctx.font = "500 28px " + font;
-    ctx.fillText("33,000+ past questions · AI Tutor · Video Lessons · Offline CBT", 540, 480, 920);
-
-    // Recommended by badge
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.beginPath();
-    ctx.roundRect(140, 540, 800, 74, 20);
+    ctx.roundRect(x, y, w, height, r);
     ctx.fill();
-    ctx.fillStyle = "#98B6DB";
-    ctx.font = "600 24px " + font;
-    ctx.fillText(`Recommended by ${(orgName || partnerName).slice(0, 40)}`, 540, 586, 750);
-
-    // Gold referral code box
-    ctx.fillStyle = "#F2B233";
+  }
+  function text(
+    label: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    w = 964,
+    align: CanvasTextAlign = "center",
+    weight = 700,
+  ) {
+    if (!ctx) return;
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.textAlign = align;
+    ctx.fillText(label, x, y, w);
+  }
+  const top = status ? 145 : 37;
+  box(58, top, 76, 76, 18, "white");
+  ctx.drawImage(logo, 61, top + 3, 70, 70);
+  text("SolutionTee CBT", 149, top + 54, 43, ink, 394, "left");
+  text("JAMB   •   WAEC   •   NECO", 1020, top + 50, 30, ink, 431, "right");
+  const y = top + (status ? 211 : 190);
+  ctx.letterSpacing = "-4px";
+  text(teacher ? "Turn past questions" : "Beat the clock.", 540, y, 94, ink);
+  text(teacher ? "into better answers." : "Know your gaps.", 540, y + 104, 96, teacher ? blue : gold);
+  ctx.letterSpacing = "0px";
+  const cut = status ? 1230 : 853;
+  const side = status ? 710 : 458;
+  for (let i = 2; i >= 0; i--) {
     ctx.beginPath();
-    ctx.roundRect(140, 670, 800, 250, 32);
-    ctx.fill();
-
-    ctx.fillStyle = "#0B1F44";
-    ctx.font = "700 26px " + font;
-    ctx.fillText("USE THIS REFERRAL CODE WHEN SIGNING UP", 540, 742);
-
-    ctx.font = "700 84px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText(referralCode, 540, 845, 750);
-
-    if (discountPct && discountPct > 0) {
-      ctx.fillStyle = "#13284F";
-      ctx.font = "700 24px " + font;
-      ctx.fillText(`Includes ${discountPct}% OFF SolutionTee Premium`, 540, 895);
+    ctx.arc(540, cut - side * 0.16, side * 0.72 + i * 28, 0, Math.PI * 2);
+    if (i === 0) {
+      ctx.fillStyle = teacher ? "#a0cbff" : "#1a62d4";
+      ctx.fill();
+    } else {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = teacher ? "#89b9f880" : "#b0daff40";
+      ctx.stroke();
     }
+  }
+  ctx.drawImage(portrait, 540 - side / 2, cut - side + 10, side, side);
+  function tag(label: string, x: number, y: number, tilt: number) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.shadowColor = "#09265626";
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 9;
+    box(-156, -41, 312, 82, 22, "#fff");
+    ctx.shadowColor = "transparent";
+    text(label, 0, 12, 33, navy, 270);
+    ctx.restore();
+  }
+  tag(teacher ? "Study notes" : "Timed mocks", 211, cut - side * 0.58, -0.095);
+  tag(teacher ? "AI tutor" : "Past questions", 871, cut - side * 0.26, 0.081);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, cut, 1080, h - cut);
+  const gap = status ? 65 : 0;
+  text(
+    details.discountPct
+      ? `Get ${details.discountPct}% off Premium with this signup code`
+      : "Enter this referral code when you sign up",
+    540,
+    cut + 63 + gap * 0.4,
+    36,
+    navy,
+  );
+  box(172, cut + 89 + gap * 0.5, 736, 112, 23, teacher ? "#e3eeff" : "#eff5ff");
+  ctx.letterSpacing = "3px";
+  text(details.referralCode, 540, cut + 171 + gap * 0.5, 75, blue, 690);
+  ctx.letterSpacing = "0px";
+  const name = details.orgName || details.partnerName;
+  text(
+    "Recommended by " + (name.length > 37 ? name.slice(0, 36).trimEnd() + "…" : name),
+    540,
+    cut + 251 + gap * 0.8,
+    31,
+    navy,
+    946,
+    "center",
+    500,
+  );
+  const cta = cut + 282 + gap;
+  box(57, cta, 966, 101, 24, gold);
+  text("Download free  →  cbt.solutiontee.com", 540, cta + 65, 42, navy, 898);
+  text(
+    "Independent practice app. No affiliation with or endorsement by JAMB, WAEC or NECO.",
+    540,
+    cta + 164,
+    23,
+    navy,
+    970,
+    "center",
+    500,
+  );
+}
 
-    // Download instructions
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 30px " + font;
-    ctx.fillText("Download Free on Android & Windows:", 540, 1020);
-    ctx.fillStyle = "#7AA0D1";
-    ctx.font = "700 40px " + font;
-    ctx.fillText("cbt.solutiontee.com", 540, 1082);
+function Designer({ details, teacher, status }: { details: Details; teacher: boolean; status: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [file, setFile] = useState<File>();
+  const [failed, setFailed] = useState(false);
+  const caption = invitation(details.referralCode, details.discountPct);
+  useEffect(() => {
+    let active = true;
+    const canvas = ref.current!;
+    async function render() {
+      try {
+        const [portrait, logo] = await Promise.all([
+          asset(teacher ? "/partner-educator.webp" : "/cbt-student.webp"),
+          asset("/brand/favicon.svg"),
+          document.fonts.ready,
+        ]);
+        if (!active) return;
+        draw(canvas, portrait, logo, details, teacher, status);
+        canvas.toBlob((blob) => {
+          if (!active) return;
+          if (!blob) {
+            setFailed(true);
+            return;
+          }
+          setFile(
+            new File(
+              [blob],
+              `SolutionTee-${details.referralCode}-${teacher ? "study" : "mocks"}-${status ? "status" : "post"}.png`,
+              { type: "image/png" },
+            ),
+          );
+        }, "image/png");
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void render();
+    return () => {
+      active = false;
+    };
+  }, [details, teacher, status]);
+  function download() {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  async function share() {
+    if (!file) return;
+    try {
+      await navigator.share({ files: [file], text: caption });
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError"))
+        toast.error("Try downloading your flyer and attaching it to a message.");
+    }
+  }
+  return (
+    <div className="hub-enter">
+      <div className="my-4 grid min-h-40 place-items-center rounded-2xl bg-muted p-3">
+        {failed ? (
+          <p role="alert" className="text-sm">
+            Couldn’t load the artwork. Check your connection and reopen the designer.
+          </p>
+        ) : (
+          <canvas
+            ref={ref}
+            width={1080}
+            height={status ? 1920 : 1350}
+            className="max-h-[44dvh] w-auto max-w-full rounded-lg shadow-lg"
+            aria-label={`SolutionTee CBT flyer with code ${details.referralCode}`}
+          />
+        )}
+      </div>
+      <div className="flex gap-2">
+        <button className="hub-btn min-w-0 flex-1" onClick={download} disabled={!file}>
+          <DownloadSimple size={20} weight="bold" />
+          Download PNG
+        </button>
+        {file && navigator.canShare?.({ files: [file] }) && (
+          <button onClick={share} className="hub-btn hub-outline">
+            <ShareNetwork size={20} />
+            Share
+          </button>
+        )}
+      </div>
+      <button
+        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 text-sm font-bold text-[var(--hub-blue)]"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(caption);
+            toast.success("Caption and download link copied");
+          } catch {
+            toast.error("Allow clipboard access to copy the caption.");
+          }
+        }}
+      >
+        <Copy size={18} />
+        Copy caption and link
+      </button>
+    </div>
+  );
+}
 
-    ctx.fillStyle = "#98B6DB";
-    ctx.font = "500 24px " + font;
-    ctx.fillText("1. Download app   2. Tap Create Account   3. Enter code above", 540, 1148);
-
-    // Disclaimer
-    ctx.fillStyle = "#6F84A9";
-    ctx.font = "500 18px " + font;
-    ctx.fillText(
-      "Independent exam-practice platform — not affiliated with or endorsed by JAMB, WAEC or NECO.",
-      540,
-      1245,
+export function PartnerFlyerModal({ open, onClose, ...details }: Details & { open: boolean; onClose: () => void }) {
+  const [teacher, setTeacher] = useState(false);
+  const [status, setStatus] = useState(false);
+  function options(label: string, choices: string[], value: boolean, update: (choice: boolean) => void) {
+    return (
+      <div role="group" aria-label={label} className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {choices.map((choice, i) => (
+          <button
+            key={choice}
+            aria-pressed={value === !!i}
+            onClick={() => update(!!i)}
+            className="min-h-10 rounded-lg text-[13px] font-bold text-muted-foreground aria-pressed:bg-card aria-pressed:text-[var(--hub-blue)] aria-pressed:shadow-sm"
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
     );
   }
-
-  function downloadFlyerPng() {
-    const canvas = preview.current;
-    if (!canvas) return;
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `solutiontee-partner-${referralCode.toLowerCase()}.png`;
-    a.click();
-    toast.success("Flyer downloaded! Share it on WhatsApp Status or print for your noticeboard.");
-  }
-
   return (
     <PartnerDialog
       open={open}
       onClose={onClose}
-      title="Your referral flyer"
-      description="Print this flyer or share it on WhatsApp."
+      title="Create a flyer"
+      description="Choose a design and size. Your referral code is already included."
     >
-      <canvas
-        ref={(node) => {
-          preview.current = node;
-          draw(node);
-        }}
-        aria-label={`Flyer for ${orgName || partnerName} with referral code ${referralCode}`}
-        className="mx-auto max-h-[55dvh] max-w-full rounded-2xl"
+      {options("Design", ["Timed mocks", "Study support"], teacher, setTeacher)}
+      {options("Size", ["Post / print", "WhatsApp Status"], status, setStatus)}
+      <Designer
+        key={[teacher, status, details.referralCode, details.discountPct, details.partnerName, details.orgName].join(
+          ":",
+        )}
+        {...{ teacher, status, details }}
       />
-      <button type="button" onClick={downloadFlyerPng} className="hub-btn mt-5 w-full">
-        <DownloadSimple size={19} weight="bold" /> Download flyer (PNG)
-      </button>
     </PartnerDialog>
   );
 }

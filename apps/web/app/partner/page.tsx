@@ -1,3 +1,5 @@
+import "./landing.css";
+import { SharingTools, StudentBenefits } from "./_components/benefits";
 import LoadingPartner from "./loading";
 import { Suspense } from "react";
 import { isPartnerSubdomain, partnerPublicConfig } from "@/lib/partner";
@@ -32,8 +34,10 @@ async function PartnerLandingContent() {
         <TrustStrip cfg={cfg} />
         <HowItWorks cfg={cfg} />
         <EarningsCalculator cfg={cfg} isSubdomain={isSub} />
-        <WhoCanJoin />
         <BonusPerks cfg={cfg} />
+        <WhoCanJoin />
+        <StudentBenefits />
+        <SharingTools />
         <PartnerFaq cfg={cfg} />
         {cfg.enabled && <FinalCta isSubdomain={isSub} />}
       </main>

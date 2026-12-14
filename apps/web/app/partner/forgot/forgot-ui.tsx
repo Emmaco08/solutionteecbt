@@ -1,12 +1,13 @@
 "use client";
+import { CodeInput } from "../_components/code-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { ArrowRight, WarningCircle } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
-import { PartnerAuthShell } from "../_components/auth-shell";
+import { AuthInput, PartnerAuthShell } from "../_components/auth-shell";
 
 const INPUT_CLS = "hub-input";
 
@@ -18,10 +19,10 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [length, setLength] = useState(6);
 
-  async function sendCode(e: React.FormEvent) {
-    e.preventDefault();
+  async function sendCode(e?: React.FormEvent) {
+    e?.preventDefault();
     setError("");
     setBusy(true);
     try {
@@ -30,13 +31,15 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
-      const json = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { codeLength?: number; message?: string; error?: string };
       if (!res.ok) {
         setError(json.error ?? "Could not send a reset code. Try again.");
         setBusy(false);
         return;
       }
-      setInfo(json.message ?? "If an account exists for that email, we sent a reset code.");
+      setLength(json.codeLength ?? 6);
+      setCode("");
+      if (step === "reset") toast.success("Check your email for a new code.");
       setStep("reset");
     } catch {
       setError("Network error. Check your connection and try again.");
@@ -113,7 +116,7 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
             <label htmlFor="pf-email" className="mb-1.5 block text-xs font-bold text-foreground">
               Email address
             </label>
-            <input
+            <AuthInput
               id="pf-email"
               type="email"
               required
@@ -130,40 +133,19 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
         </form>
       ) : (
         <form onSubmit={finishReset} className="space-y-4">
-          {info ? (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#7FD8A6] bg-[#ECFAF2] p-3.5 text-sm text-[#0F6B3F]">
-              <CheckCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
-              <span>{info}</span>
-            </div>
-          ) : null}
-          <div>
-            <label htmlFor="pf-code" className="mb-1.5 block text-xs font-bold text-foreground">
-              Reset code
-            </label>
-            <input
-              id="pf-code"
-              autoComplete="one-time-code"
-              type="text"
-              inputMode="numeric"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="123456"
-              className={`${INPUT_CLS} text-center font-mono text-lg font-bold tracking-[0.3em]`}
-            />
-          </div>
+          <CodeInput value={code} onChange={setCode} length={length} email={email} reset />
           <div>
             <label htmlFor="pf-pw" className="mb-1.5 block text-xs font-bold text-foreground">
               New password
             </label>
-            <input
+            <AuthInput
               id="pf-pw"
               autoComplete="new-password"
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters with letters & number"
+              placeholder="8+ characters, letters & numbers"
               className={INPUT_CLS}
             />
           </div>
@@ -171,18 +153,28 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
             {busy ? "Updating…" : "Save new password"}
             <ArrowRight size={16} weight="bold" />
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            className="w-full py-2 text-sm font-bold text-[var(--hub-blue)]"
-            onClick={() => {
-              setCode("");
-              setError("");
-              setStep("email");
-            }}
-          >
-            Change email or resend code
-          </button>
+          <div className="flex items-center justify-between gap-2 text-sm font-bold">
+            <button
+              type="button"
+              className="min-h-11 text-muted-foreground hover:underline"
+              disabled={busy}
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError("");
+              }}
+            >
+              Change email
+            </button>
+            <button
+              type="button"
+              className="min-h-11 text-[var(--hub-blue)] hover:underline"
+              disabled={busy}
+              onClick={() => void sendCode()}
+            >
+              Resend code
+            </button>
+          </div>
         </form>
       )}
     </PartnerAuthShell>
