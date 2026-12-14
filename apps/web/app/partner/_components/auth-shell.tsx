@@ -1,9 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
+
+import { Brand } from "./brand";
+import { Portrait } from "./hero";
 
 export function PartnerAuthShell({
   title,
@@ -11,48 +14,87 @@ export function PartnerAuthShell({
   isSubdomain,
   children,
   footer,
+  step,
+  steps,
 }: {
   title: string;
   subtitle: string;
   isSubdomain: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  step?: number;
+  steps?: number;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(title);
+  useEffect(() => {
+    if (previous.current !== title) {
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      previous.current = title;
+    }
+  }, [title]);
   return (
-    <div className="relative flex min-h-dvh flex-col bg-[#06132B] px-4 py-8 text-white sm:py-12">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]"
-        aria-hidden
-      />
-      <div className="relative mx-auto flex w-full max-w-[480px] flex-1 flex-col justify-center">
-        <div className="mb-6 flex items-center justify-between">
-          <Link href={partnerPath("/", isSubdomain)} className="inline-flex items-center gap-2.5 text-white">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/favicon.svg" alt="" className="size-9 rounded-xl" />
-            <span className="text-base font-bold tracking-tight">
-              SolutionTee <span className="text-[#F2B233]">Partnering Hub</span>
-            </span>
+    <main className="hub-auth grid min-h-dvh lg:grid-cols-[46%_54%]">
+      <aside className="hub-sky relative flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-0 lg:h-dvh">
+        <div className="flex items-center justify-between px-[5vw] py-5 lg:py-10">
+          <Brand isSubdomain={isSubdomain} />
+          <Link href={partnerPath("/", isSubdomain)} aria-label="Back to home" className="p-2 lg:hidden">
+            <ArrowLeft size={20} />
           </Link>
+        </div>
+        <div className="my-auto hidden px-[5vw] py-6 lg:block">
+          <p className="text-[clamp(36px,3.6vw,64px)] leading-[1.12] font-bold tracking-[-.045em]">
+            Help students.
+            <br />
+            <span className="text-[var(--hub-blue)]">Earn rewards.</span>
+          </p>
+          <p className="mt-5 max-w-sm leading-relaxed text-muted-foreground">
+            Share SolutionTee CBT with your community and track every referral in one place.
+          </p>
+        </div>
+        <div className="mx-auto hidden w-[min(90%,54dvh)] lg:block">
+          <Portrait />
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-col items-center justify-center px-[6vw] py-9 sm:py-12">
+        <div className="w-full max-w-[420px]">
           <Link
+            className="mb-9 hidden items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground lg:inline-flex"
             href={partnerPath("/", isSubdomain)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#98B6DB] hover:text-white"
           >
-            <ArrowLeft size={14} weight="bold" /> Back
+            <ArrowLeft size={16} weight="bold" /> Back to home
           </Link>
+          {step && steps && (
+            <div className="mb-6 flex items-center gap-4 text-xs font-bold text-[var(--hub-blue)]">
+              Step {step} of {steps}
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full origin-left rounded-full bg-current transition-transform duration-300"
+                  style={{ transform: `scaleX(${step / steps})` }}
+                />
+              </div>
+            </div>
+          )}
+          <div key={title} className="hub-enter">
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="outline-none text-[32px] leading-tight font-bold tracking-[-.045em] sm:text-4xl"
+            >
+              {title}
+            </h1>
+            <p className="mt-3 mb-7 text-[15px] leading-relaxed break-words text-muted-foreground">{subtitle}</p>
+            {children}
+          </div>
+          {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
+          <p className="mt-8 border-t pt-5 text-center text-xs leading-relaxed text-muted-foreground">
+            SolutionTee CBT is an independent exam-practice platform and is not affiliated with or endorsed by JAMB,
+            WAEC or NECO.
+          </p>
         </div>
-
-        <div className="rounded-3xl border border-white/10 bg-white p-6 text-[#06132B] shadow-[0_28px_64px_-20px_rgba(0,0,0,.6)] sm:p-8">
-          <h1 className="text-2xl font-bold tracking-tight text-[#0B1F44]">{title}</h1>
-          <p className="mt-1.5 text-sm text-[#4F5B70]">{subtitle}</p>
-          <div className="mt-6">{children}</div>
-        </div>
-
-        {footer ? <div className="mt-5 text-center text-sm text-[#C9D5EA]">{footer}</div> : null}
-        <p className="mt-6 text-center text-[11px] leading-relaxed text-[#6F84A9]">
-          SolutionTee CBT is an independent exam-practice platform and is not affiliated with or endorsed by JAMB, WAEC or NECO.
-        </p>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -95,7 +137,7 @@ export function GoogleAuthButton({
       type="button"
       onClick={startGoogle}
       disabled={busy}
-      className="flex h-12 w-full items-center justify-center gap-3 rounded-2xl border border-[#DCE2EB] bg-white px-4 text-sm font-bold text-[#0B1F44] shadow-xs transition-colors hover:bg-[#F4F6FA] disabled:opacity-60"
+      className="hub-btn hub-outline w-full hover:bg-muted disabled:opacity-60"
     >
       {/* Official Google G asset copied from /apps/mobile/assets/third_party */}
       {/* eslint-disable-next-line @next/next/no-img-element */}

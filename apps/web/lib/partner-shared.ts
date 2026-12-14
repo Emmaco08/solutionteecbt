@@ -37,17 +37,17 @@ export const QUALIFY_LABEL: Record<QualifyRule, { title: string; short: string; 
   verified_signup: {
     title: "Verified sign-up",
     short: "Student verifies email or signs in with Google",
-    detail: "Counts as soon as the student creates their account and verifies their email (or signs in with Google).",
+    detail: "You earn a reward as soon as the student creates their account and verifies their email (or signs in with Google).",
   },
   profile_complete: {
     title: "Completed profile",
     short: "Student finishes sign-up and profile setup",
-    detail: "Counts once the student verifies their email and completes their profile setup on their phone.",
+    detail: "You earn a reward once the student verifies their email and completes their profile setup on their phone.",
   },
   first_test: {
     title: "1 finished practice test",
     short: "Student verifies email and finishes 1 practice test",
-    detail: "Counts once the student verifies their email and submits their first practice test on their phone.",
+    detail: "You earn a reward once the student verifies their email and submits their first practice test on their phone.",
   },
 };
 

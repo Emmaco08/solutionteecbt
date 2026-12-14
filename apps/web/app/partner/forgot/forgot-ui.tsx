@@ -8,8 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
 import { PartnerAuthShell } from "../_components/auth-shell";
 
-const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-[#DCE2EB] bg-white px-3.5 text-sm text-[#06132B] placeholder:text-[#6B778C] focus:border-[#2563B3] focus:outline-none focus:ring-2 focus:ring-[#2563B3]/20";
+const INPUT_CLS = "hub-input";
 
 export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
   const router = useRouter();
@@ -83,17 +82,26 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
 
   return (
     <PartnerAuthShell
-      title="Reset your password"
-      subtitle={step === "email" ? "Enter your partner email and we'll send a reset code." : "Enter the code from your email and choose a new password."}
+      step={step === "email" ? 1 : 2}
+      steps={2}
+      title={step === "email" ? "Reset your password" : "Choose a new password"}
+      subtitle={
+        step === "email"
+          ? "Enter your partner email and we'll send a reset code."
+          : "Enter the code from your email and choose a new password."
+      }
       isSubdomain={isSubdomain}
       footer={
-        <Link href={partnerPath("/login", isSubdomain)} className="font-bold text-[#F2B233] hover:underline">
-          Back to Log in
+        <Link href={partnerPath("/login", isSubdomain)} className="font-bold text-[var(--hub-blue)] hover:underline">
+          Back to login
         </Link>
       }
     >
       {error ? (
-        <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]"
+        >
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -102,7 +110,7 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
       {step === "email" ? (
         <form onSubmit={sendCode} className="space-y-4">
           <div>
-            <label htmlFor="pf-email" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
+            <label htmlFor="pf-email" className="mb-1.5 block text-xs font-bold text-foreground">
               Email address
             </label>
             <input
@@ -115,11 +123,7 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
               className={INPUT_CLS}
             />
           </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1F44] px-5 text-sm font-bold text-white hover:bg-[#13284F] disabled:opacity-60"
-          >
+          <button type="submit" disabled={busy} className="hub-btn w-full">
             {busy ? "Sending code…" : "Send reset code"}
             <ArrowRight size={16} weight="bold" />
           </button>
@@ -133,11 +137,12 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
             </div>
           ) : null}
           <div>
-            <label htmlFor="pf-code" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
+            <label htmlFor="pf-code" className="mb-1.5 block text-xs font-bold text-foreground">
               Reset code
             </label>
             <input
               id="pf-code"
+              autoComplete="one-time-code"
               type="text"
               inputMode="numeric"
               required
@@ -148,11 +153,12 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
             />
           </div>
           <div>
-            <label htmlFor="pf-pw" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
+            <label htmlFor="pf-pw" className="mb-1.5 block text-xs font-bold text-foreground">
               New password
             </label>
             <input
               id="pf-pw"
+              autoComplete="new-password"
               type="password"
               required
               value={password}
@@ -161,13 +167,21 @@ export function PartnerForgotClient({ isSubdomain }: { isSubdomain: boolean }) {
               className={INPUT_CLS}
             />
           </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#F2B233] px-5 text-sm font-bold text-[#0B1F44] disabled:opacity-60"
-          >
+          <button type="submit" disabled={busy} className="hub-btn w-full">
             {busy ? "Updating…" : "Save new password"}
             <ArrowRight size={16} weight="bold" />
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="w-full py-2 text-sm font-bold text-[var(--hub-blue)]"
+            onClick={() => {
+              setCode("");
+              setError("");
+              setStep("email");
+            }}
+          >
+            Change email or resend code
           </button>
         </form>
       )}

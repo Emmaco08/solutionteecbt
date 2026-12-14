@@ -1,4 +1,7 @@
 "use client";
+import { motion, useReducedMotion } from "motion/react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -13,7 +16,6 @@ import {
   SlidersHorizontal,
   UsersThree,
   WarningCircle,
-  X,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { EmptyState, naira, PageHeader, Panel, Pill, when } from "@/components/admin/ui";
@@ -128,6 +130,8 @@ const SELECT_CLS =
 
 export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
   const router = useRouter();
+  const still = useReducedMotion();
+  const [manual, setManual] = useState<AdminPartnerOverview["withdrawals"][number] | null>(null);
   const [tab, setTab] = useState<AdminTab>("withdrawals");
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -247,13 +251,17 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
     }
   }
 
-  async function handleManualPaid(wId: string) {
-    const note = window.prompt("Optional transfer reference or note for this manual payout:", "") ?? "";
+  async function handleManualPaid(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!manual || busyId) return;
+    const wId = manual.id;
+    const note = String(new FormData(e.currentTarget).get("reference") ?? "");
     setBusyId(wId);
     const res = await markPartnerWithdrawalPaidManual(wId, note);
     setBusyId(null);
     if (!res.ok) toast.error(res.error);
     else {
+      setManual(null);
       toast.success(res.message ?? "Marked paid.");
       router.refresh();
     }
@@ -309,7 +317,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
     <div className="space-y-6">
       <PageHeader
         title="Partnering Hub"
-        description="Manage schools, tutorial classes, JAMB centres, commission rates, mini-features, and Nigerian bank payouts for partnerhub.solutiontee.com."
+        description="Review partner accounts, manage payouts and set referral rewards."
         actions={
           <a
             href="https://partnerhub.solutiontee.com"
@@ -317,87 +325,56 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
             rel="noopener noreferrer"
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-bold hover:bg-muted"
           >
-            Open partnerhub.solutiontee.com
+            View partner site
             <ArrowSquareOut size={16} weight="bold" />
           </a>
         }
       />
 
-      {/* Top KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <div className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-1)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-            <span>Partners</span>
-            <Handshake size={18} className="text-secondary" />
-          </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{data.kpis.total_partners}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {data.kpis.active_partners} active
-            {data.kpis.pending_approval > 0 ? ` · ${data.kpis.pending_approval} pending approval` : ""}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-1)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-            <span>Referred Students</span>
-            <UsersThree size={18} className="text-secondary" />
-          </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{data.kpis.qualified_students}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{data.kpis.pending_students} pending qualification</p>
-        </div>
-
-        <div className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-1)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-            <span>Withdrawals Waiting</span>
-            <Bank size={18} className="text-gold-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{naira(data.kpis.pending_withdrawals_kobo)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{data.kpis.pending_withdrawals_count} request(s) in queue</p>
-        </div>
-
-        <div className="rounded-2xl border bg-card p-5 shadow-[var(--shadow-1)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-            <span>Total Paid Out</span>
-            <Coins size={18} className="text-success" />
-          </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums">{naira(data.kpis.total_paid_kobo)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Earned overall: {naira(data.kpis.total_earned_kobo)}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          {icon:Handshake, title:"Partners", value:data.kpis.total_partners, note:`${data.kpis.active_partners} active · ${data.kpis.pending_approval} awaiting approval`, color:"bg-info-soft text-on-info-soft"},
+          {icon:UsersThree, title:"Qualified students", value:data.kpis.qualified_students, note:`${data.kpis.pending_students} pending qualification`, color:"bg-success-soft text-success"},
+          {icon:Bank, title:"Awaiting payout", value:naira(data.kpis.pending_withdrawals_kobo), note:`${data.kpis.pending_withdrawals_count} in queue`, color:"bg-gold-soft text-on-gold-soft"},
+          {icon:Coins, title:"Paid out", value:naira(data.kpis.total_paid_kobo), note:`${naira(data.kpis.total_earned_kobo)} earned overall`, color:"bg-violet-100 text-violet-700"},
+        ].map(({title,value,note,icon:Icon,color},i)=>
+          <div key={title} style={{animationDelay:`${50*i}ms`}}
+            className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 fill-mode-backwards duration-300 min-w-0 rounded-2xl border bg-card p-4 shadow-xs sm:p-5">
+            <div className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted-foreground">
+              <span className={`grid size-9 place-items-center rounded-xl ${color}`}><Icon size={21} weight="duotone"/></span>
+              {title}
+            </div>
+            <p className="mt-3 text-xl font-bold tracking-tight break-all tabular-nums sm:text-2xl">{value}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{note}</p>
+          </div>)}
       </div>
-
-      {/* Tab strip */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+      <div role="group" aria-label="Partner administration" className="grid grid-cols-2 gap-1 rounded-2xl border bg-muted p-1 sm:grid-cols-4">
         {([
-          ["withdrawals", `Withdrawals (${data.kpis.pending_withdrawals_count} waiting)`],
-          ["partners", `Partners (${data.partners.length})`],
-          ["settings", "Settings & Mini-Features"],
-          ["attribution", "Attribution & Ledger"],
+          ["withdrawals", "Withdrawals"],
+          ["partners", "Partners"],
+          ["settings", "Settings"],
+          ["attribution", "Reports & ledger"],
         ] as [AdminTab, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
-              tab === key ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-            }`}
-          >
+          <button key={key} type="button" aria-pressed={tab===key} onClick={() => setTab(key)}
+            className="relative isolate min-h-11 rounded-xl px-2 py-2 text-sm font-bold text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground">
+            {tab===key && <motion.span layoutId="admin-partner-view" transition={{duration:still?0:.25}} className="absolute inset-0 -z-10 rounded-xl bg-card shadow-sm"/>}
             {label}
           </button>
         ))}
       </div>
-
+      <div key={tab} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-300">
       {/* TAB 1: WITHDRAWALS */}
       {tab === "withdrawals" ? (
         <Panel
-          title="Withdrawal Requests"
+          className="[&>div:first-child]:flex-wrap" title="Withdrawal requests"
           actions={
             <div className="flex flex-wrap gap-1.5">
               {(["all", "pending", "processing", "paid", "failed"] as const).map((f) => (
                 <button
                   key={f}
                   type="button"
-                  onClick={() => setWdFilter(f)}
-                  className={`rounded-lg px-3 py-1 text-xs font-bold capitalize ${
+                  aria-pressed={wdFilter===f} onClick={() => setWdFilter(f)}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold capitalize transition-colors ${
                     wdFilter === f ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
                   }`}
                 >
@@ -489,7 +466,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
                                 size="sm"
                                 variant="secondary"
                                 disabled={busyId === w.id}
-                                onClick={() => handleManualPaid(w.id)}
+                                onClick={() => setManual(w)}
                               >
                                 Mark paid
                               </Button>
@@ -538,7 +515,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
                 className="pl-9"
               />
             </div>
-            <select value={industryFilter} onChange={(e) => setIndustryFilter(e.target.value)} className={SELECT_CLS}>
+            <select aria-label="Industry" value={industryFilter} onChange={(e) => setIndustryFilter(e.target.value)} className={SELECT_CLS}>
               <option value="all">All industries</option>
               {Object.entries(INDUSTRY_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -546,7 +523,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
                 </option>
               ))}
             </select>
-            <select value={heardFilter} onChange={(e) => setHeardFilter(e.target.value)} className={SELECT_CLS}>
+            <select aria-label="Source" value={heardFilter} onChange={(e) => setHeardFilter(e.target.value)} className={SELECT_CLS}>
               <option value="all">All sources (heard from)</option>
               {Object.entries(HEARD_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -554,7 +531,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
                 </option>
               ))}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={SELECT_CLS}>
+            <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={SELECT_CLS}>
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="pending_approval">Pending approval</option>
@@ -783,7 +760,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
 
             {/* Mini-Feature 1: Premium Commission */}
             <Panel
-              title="Mini-Feature 1 · Premium Student Referral"
+              title="Premium referral commission"
               actions={<Switch checked={premEnabled} onCheckedChange={setPremEnabled} aria-label="Toggle Premium student referral" />}
             >
               <p className="text-xs text-muted-foreground">
@@ -832,7 +809,7 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
 
             {/* Mini-Feature 2: Student Discount */}
             <Panel
-              title="Mini-Feature 2 · Referred Student Discount"
+              title="Referred student discount"
               actions={<Switch checked={discEnabled} onCheckedChange={setDiscEnabled} aria-label="Toggle student referral discount" />}
             >
               <p className="text-xs text-muted-foreground">
@@ -942,27 +919,33 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
         </div>
       ) : null}
 
-      {/* Partner Detail Modal / Drawer */}
-      {selectedPartner ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/55 backdrop-blur-xs">
-          <div className="flex h-dvh w-full max-w-xl flex-col bg-card shadow-2xl">
-            <div className="flex items-center justify-between border-b px-6 py-4">
-              <div>
-                <h3 className="text-lg font-bold">{selectedPartner.organization_name || selectedPartner.full_name}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {selectedPartner.email} · <span className="font-mono font-bold">{selectedPartner.referral_code}</span>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPartner(null)}
-                className="grid size-9 place-items-center rounded-xl hover:bg-muted"
-                aria-label="Close partner detail"
-              >
-                <X size={20} />
-              </button>
+      </div>
+      <Dialog open={manual!==null} onOpenChange={next=>{if(!next && !busyId)setManual(null);}}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>Confirm manual payment</DialogTitle>
+          <DialogDescription>
+            Only mark this paid if you have already transferred {manual && naira(manual.amount_kobo)} to {manual?.partner_name} at {manual?.bank_name}. This will notify the partner.
+          </DialogDescription>
+          <form className="space-y-4" onSubmit={handleManualPaid}>
+            <label className="block text-sm font-bold">Transfer reference or note (optional)
+              <Input className="mt-2" name="reference"/>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={!!busyId} onClick={()=>setManual(null)}>Cancel</Button>
+              <Button type="submit" disabled={!!busyId}>{busyId?"Saving…":"Confirm payment"}</Button>
             </div>
-
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Sheet open={!!selectedPartner} onOpenChange={next=>{if(!next)setSelectedPartner(null);}}>
+        <SheetContent className="w-full! sm:max-w-xl!">
+          {selectedPartner && <>
+            <div className="min-w-0 border-b p-6 pr-14 break-words">
+              <SheetTitle className="text-xl font-bold">{selectedPartner.organization_name || selectedPartner.full_name}</SheetTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {selectedPartner.email} · <span className="font-mono font-bold">{selectedPartner.referral_code}</span>
+              </p>
+            </div>
             <div className="flex-1 space-y-6 overflow-y-auto p-6">
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -1061,9 +1044,9 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
                 </>
               ) : null}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </>}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -5,32 +5,21 @@ import { useState } from "react";
 import { ArrowRight, CheckCircle, Eye, EyeSlash, WarningCircle } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import {
-  PARTNER_HEARD_FROM,
-  PARTNER_INDUSTRIES,
-  partnerPath,
-  type PartnerHeardFrom,
-  type PartnerIndustry,
-} from "@/lib/partner-shared";
+import { ProfileFields, usePartnerProfile } from "../_components/profile-fields";
+import { partnerPath } from "@/lib/partner-shared";
 import { completePartnerRegistration } from "../actions";
 import { GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
 
-const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-[#DCE2EB] bg-white px-3.5 text-sm text-[#06132B] placeholder:text-[#6B778C] focus:border-[#2563B3] focus:outline-none focus:ring-2 focus:ring-[#2563B3]/20";
+const INPUT_CLS = "hub-input";
 
 export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
+  const profile = usePartnerProfile();
   const router = useRouter();
-  const [step, setStep] = useState<"form" | "verify">("form");
+  const [step, setStep] = useState<"form" | "profile" | "verify">("form");
   const [fullName, setFullName] = useState("");
-  const [orgName, setOrgName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [industry, setIndustry] = useState<PartnerIndustry>("school");
-  const [industryOther, setIndustryOther] = useState("");
-  const [heardFrom, setHeardFrom] = useState<PartnerHeardFrom>("printed_letter");
-  const [heardOther, setHeardOther] = useState("");
-  const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +38,10 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
     }
     if (!/^(?=.*[A-Za-z])(?=.*\d).{8,72}$/.test(password)) {
       setError("Use at least 8 characters with letters and at least one number.");
+      return;
+    }
+    if (step === "form") {
+      setStep("profile");
       return;
     }
     setBusy(true);
@@ -78,7 +71,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
     setError("");
     const code = otp.replace(/\D/g, "");
     if (code.length < 6) {
-      setError("Enter the 6-digit code sent to your email.");
+      setError("Enter the code sent to your email.");
       return;
     }
     setBusy(true);
@@ -97,12 +90,7 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
 
       const reg = await completePartnerRegistration({
         full_name: fullName.trim(),
-        organization_name: orgName.trim(),
-        industry,
-        industry_other: industry === "other" ? industryOther.trim() : "",
-        heard_from: heardFrom,
-        heard_from_other: heardFrom === "other" ? heardOther.trim() : "",
-        phone: phone.trim(),
+        ...profile[0],
       });
       if (!reg.ok) {
         setError(reg.error);
@@ -121,24 +109,33 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
 
   return (
     <PartnerAuthShell
-      title={step === "form" ? "Create your partner account" : "Confirm your email"}
+      step={step === "form" ? 1 : step === "profile" ? 2 : 3}
+      steps={3}
+      title={
+        step === "form" ? "Create your account" : step === "profile" ? "Tell us about yourself" : "Confirm your email"
+      }
       subtitle={
         step === "form"
-          ? "Get your unique SolutionTee CBT referral code in under 2 minutes."
-          : `Enter the 6-digit code we sent to ${email.trim()}.`
+          ? "Join Partner Hub for free and get your referral code."
+          : step === "profile"
+            ? "Help us understand how you reach students."
+            : "Enter the verification code from your inbox."
       }
       isSubdomain={isSubdomain}
       footer={
         <>
           Already have a partner account?{" "}
-          <Link href={partnerPath("/login", isSubdomain)} className="font-bold text-[#F2B233] hover:underline">
+          <Link href={partnerPath("/login", isSubdomain)} className="font-bold text-[var(--hub-blue)] hover:underline">
             Log in
           </Link>
         </>
       }
     >
       {error ? (
-        <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]"
+        >
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -149,19 +146,23 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
           <GoogleAuthButton isSubdomain={isSubdomain} label="Sign up with Google" onError={setError} />
 
           <div className="flex items-center gap-3">
-            <div className="h-px flex-1 bg-[#DCE2EB]" />
-            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#6B778C]">or register with email</span>
-            <div className="h-px flex-1 bg-[#DCE2EB]" />
+            <div className="h-px flex-1 bg-border" />
+            <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-muted-foreground">
+              or register with email
+            </span>
+            <div className="h-px flex-1 bg-border" />
           </div>
 
           <form onSubmit={handleStartSignup} className="space-y-4">
             <div>
-              <label htmlFor="p-name" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                Your full name *
+              <label htmlFor="p-name" className="mb-1.5 block text-xs font-bold text-foreground">
+                Your full name
               </label>
               <input
                 id="p-name"
                 type="text"
+                autoComplete="name"
+                maxLength={120}
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -171,90 +172,8 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
             </div>
 
             <div>
-              <label htmlFor="p-org" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                School, tutorial class or centre name <span className="font-normal text-[#6B778C]">(optional)</span>
-              </label>
-              <input
-                id="p-org"
-                type="text"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                placeholder="e.g. Bright Stars Tutorial Centre"
-                className={INPUT_CLS}
-              />
-            </div>
-
-            <div>
-              <label htmlFor="p-industry" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                Your industry *
-              </label>
-              <select
-                id="p-industry"
-                value={industry}
-                onChange={(e) => setIndustry(e.target.value as PartnerIndustry)}
-                className={INPUT_CLS}
-              >
-                {PARTNER_INDUSTRIES.map((it) => (
-                  <option key={it.value} value={it.value}>
-                    {it.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {industry === "other" ? (
-              <div>
-                <label htmlFor="p-ind-other" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                  Describe your industry
-                </label>
-                <input
-                  id="p-ind-other"
-                  type="text"
-                  value={industryOther}
-                  onChange={(e) => setIndustryOther(e.target.value)}
-                  placeholder="e.g. Bookshop / Education NGO"
-                  className={INPUT_CLS}
-                />
-              </div>
-            ) : null}
-
-            <div>
-              <label htmlFor="p-heard" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                How did you hear about us? *
-              </label>
-              <select
-                id="p-heard"
-                value={heardFrom}
-                onChange={(e) => setHeardFrom(e.target.value as PartnerHeardFrom)}
-                className={INPUT_CLS}
-              >
-                {PARTNER_HEARD_FROM.map((it) => (
-                  <option key={it.value} value={it.value}>
-                    {it.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {heardFrom === "other" ? (
-              <div>
-                <label htmlFor="p-heard-other" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                  Where did you hear about us?
-                </label>
-                <input
-                  id="p-heard-other"
-                  type="text"
-                  value={heardOther}
-                  onChange={(e) => setHeardOther(e.target.value)}
-                  placeholder="Tell us briefly"
-                  className={INPUT_CLS}
-                />
-              </div>
-            ) : null}
-
-            <div>
-              <label htmlFor="p-email" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                Email address *
+              <label htmlFor="p-email" className="mb-1.5 block text-xs font-bold text-foreground">
+                Email address
               </label>
               <input
                 id="p-email"
@@ -269,8 +188,8 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
             </div>
 
             <div>
-              <label htmlFor="p-password" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                Password *
+              <label htmlFor="p-password" className="mb-1.5 block text-xs font-bold text-foreground">
+                Password
               </label>
               <div className="relative">
                 <input
@@ -280,44 +199,43 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters with letters & a number"
-                  className={`${INPUT_CLS} pr-10`}
+                  placeholder="8+ characters with letters and numbers"
+                  className={`${INPUT_CLS} hub-password`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   aria-label={showPw ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B778C] hover:text-[#0B1F44]"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPw ? <EyeSlash size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="p-phone" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-                WhatsApp / Phone <span className="font-normal text-[#6B778C]">(optional)</span>
-              </label>
-              <input
-                id="p-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="0801 234 5678"
-                className={INPUT_CLS}
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1F44] px-5 text-sm font-bold text-white transition-colors hover:bg-[#13284F] disabled:opacity-60"
-            >
-              {busy ? "Sending verification code…" : "Create Partner Account"}
-              <ArrowRight size={16} weight="bold" />
+            <button type="submit" className="hub-btn w-full">
+              Continue <ArrowRight weight="bold" size={17} />
             </button>
           </form>
         </div>
+      ) : step === "profile" ? (
+        <form onSubmit={handleStartSignup} className="space-y-4">
+          <ProfileFields profile={profile} />
+          <button type="submit" disabled={busy} className="hub-btn w-full">
+            {busy ? "Sending code…" : "Send verification code"} <ArrowRight weight="bold" size={17} />
+          </button>
+          <button
+            type="button"
+            className="w-full py-2 text-sm font-bold text-[var(--hub-blue)]"
+            disabled={busy}
+            onClick={() => {
+              setStep("form");
+              setError("");
+            }}
+          >
+            Back to account details
+          </button>
+        </form>
       ) : (
         <form onSubmit={handleVerify} className="space-y-4">
           {info ? (
@@ -328,8 +246,8 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
           ) : null}
 
           <div>
-            <label htmlFor="p-otp" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
-              6-digit verification code
+            <label htmlFor="p-otp" className="mb-1.5 block text-xs font-bold text-foreground">
+              Verification code
             </label>
             <input
               id="p-otp"
@@ -340,16 +258,13 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
               placeholder="123456"
-              className="h-13 w-full rounded-xl border border-[#DCE2EB] bg-[#FAFBFD] px-4 text-center font-mono text-2xl font-bold tracking-[0.35em] text-[#0B1F44] focus:border-[#2563B3] focus:outline-none focus:ring-2 focus:ring-[#2563B3]/20"
+              className="hub-input text-center font-mono tracking-[.3em]"
+              required
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#F2B233] px-5 text-sm font-bold text-[#0B1F44] transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-          >
-            {busy ? "Activating your code…" : "Verify & Get My Referral Code"}
+          <button type="submit" disabled={busy} className="hub-btn w-full">
+            {busy ? "Activating your code…" : "Verify email"}
             <ArrowRight size={16} weight="bold" />
           </button>
 
@@ -358,9 +273,10 @@ export function PartnerSignupClient({ isSubdomain }: { isSubdomain: boolean }) {
             disabled={busy}
             onClick={() => {
               setStep("form");
+              setOtp("");
               setError("");
             }}
-            className="w-full py-2 text-xs font-semibold text-[#4F5B70] hover:text-[#0B1F44]"
+            className="w-full py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
           >
             Change email or resend code
           </button>

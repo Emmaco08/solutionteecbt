@@ -4,6 +4,8 @@ import { isPartnerSubdomain, partnerDashboardData } from "@/lib/partner";
 import { partnerPath } from "@/lib/partner-shared";
 import { PartnerDashboardClient } from "./dashboard-ui";
 
+export const metadata = { title: "Dashboard" };
+
 export default function PartnerDashboardPage() {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
@@ -35,16 +37,18 @@ async function DashboardGate() {
 
 function DashboardSkeleton() {
   return (
-    <div className="min-h-dvh bg-[#F4F6FA]">
-      <div className="h-16 border-b border-[#DCE2EB] bg-white" />
-      <div className="st-wrap space-y-5 py-8">
-        <div className="grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
-          <div className="h-56 animate-pulse rounded-3xl bg-[#DCE2EB]" />
-          <div className="h-56 animate-pulse rounded-3xl bg-[#DCE2EB]" />
+    <div className="min-h-dvh bg-background">
+      <div className="h-16 border-b border-border bg-card" />
+      <div className="hub-wrap space-y-5 py-10" role="status">
+        <span className="sr-only">Loading dashboard…</span>
+        <div className="h-14 w-60 rounded-2xl bg-muted motion-safe:animate-pulse" />
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="h-80 motion-safe:animate-pulse rounded-3xl bg-muted" />
+          <div className="h-80 motion-safe:animate-pulse rounded-3xl bg-muted" />
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#DCE2EB]" />
+            <div key={i} className="h-28 motion-safe:animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       </div>

@@ -1,5 +1,7 @@
 "use client";
-import Link from "next/link";
+import Image from "next/image";
+import { motion, useReducedMotion } from "motion/react";
+import { Brand } from "../_components/brand";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -20,12 +22,7 @@ import {
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { naira } from "@/lib/money";
-import {
-  INDUSTRY_LABEL,
-  partnerPath,
-  QUALIFY_LABEL,
-  type PartnerDashboardPayload,
-} from "@/lib/partner-shared";
+import { INDUSTRY_LABEL, QUALIFY_LABEL, type PartnerDashboardPayload } from "@/lib/partner-shared";
 import { partnerSignOut } from "../actions";
 import { PartnerFlyerModal } from "./flyer-modal";
 import { WithdrawModal } from "./withdraw-modal";
@@ -33,13 +30,20 @@ import { WithdrawModal } from "./withdraw-modal";
 type TabKey = "students" | "ledger" | "withdrawals";
 
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
+  new Date(iso).toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Africa/Lagos",
+  });
 
 export function PartnerDashboardClient({
   data,
   isSubdomain,
 }: {
-  data: Required<Pick<PartnerDashboardPayload, "partner" | "settings" | "summary" | "referrals" | "ledger" | "withdrawals">>;
+  data: Required<
+    Pick<PartnerDashboardPayload, "partner" | "settings" | "summary" | "referrals" | "ledger" | "withdrawals">
+  >;
   isSubdomain: boolean;
 }) {
   const router = useRouter();
@@ -55,7 +59,10 @@ export function PartnerDashboardClient({
     summary.available_kobo >= settings.min_withdrawal_kobo &&
     summary.remaining_daily_kobo >= settings.min_withdrawal_kobo;
 
-  const progressPct = Math.min(100, Math.round((summary.available_kobo / Math.max(settings.min_withdrawal_kobo, 1)) * 100));
+  const progressPct = Math.min(
+    100,
+    Math.max(0, Math.floor((summary.available_kobo / Math.max(settings.min_withdrawal_kobo, 1)) * 100)),
+  );
   const discountPct = settings.student_discount.enabled ? settings.student_discount.pct : null;
   const qualifyMeta = QUALIFY_LABEL[settings.qualify_on] ?? QUALIFY_LABEL.first_test;
 
@@ -78,42 +85,87 @@ export function PartnerDashboardClient({
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   }
 
-  return (
-    <div className="min-h-dvh bg-[#F4F6FA] text-[#06132B]">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#DCE2EB] bg-white/95 backdrop-blur-sm">
-        <div className="st-wrap flex h-16 items-center justify-between gap-3">
-          <Link href={partnerPath("/", isSubdomain)} className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/favicon.svg" alt="" className="size-9 rounded-xl" />
-            <div className="leading-tight">
-              <span className="block text-sm font-bold text-[#0B1F44]">SolutionTee Partnering Hub</span>
-              <span className="block text-[11px] text-[#4F5B70]">
-                {partner.organization_name || partner.full_name} · {INDUSTRY_LABEL[partner.industry] ?? partner.industry}
-              </span>
-            </div>
-          </Link>
+  const [query, setQuery] = useState("");
+  const students = referrals.filter((r) =>
+    [r.student_label, r.email_masked, r.status].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const stats = [
+    {
+      label: "Qualified students",
+      value: summary.qualified_count,
+      note: `${summary.pending_count} pending`,
+      icon: UsersThree,
+      color: "bg-info-soft text-on-info-soft",
+    },
+    {
+      label: "Total earned",
+      value: naira(summary.total_earned_kobo),
+      note: "Lifetime rewards",
+      icon: Coins,
+      color: "bg-gold-soft text-on-gold-soft",
+    },
+    {
+      label: "Paid out",
+      value: naira(summary.total_withdrawn_kobo),
+      note: "Sent to your bank",
+      icon: Bank,
+      color: "bg-success-soft text-success",
+    },
+    {
+      label: "Premium bonuses",
+      value: naira(summary.premium_earned_kobo),
+      note: settings.premium_commission.enabled ? `${summary.premium_students_count} upgrades` : "Currently off",
+      icon: Gift,
+      color: "bg-violet-100 text-violet-700",
+    },
+  ];
+  const activity = [
+    { key: "students", label: "Students", count: referrals.length },
+    { key: "ledger", label: "Ledger", count: ledger.length },
+    { key: "withdrawals", label: "Withdrawals", count: withdrawals.length },
+  ] as const;
+  const bonus = settings.premium_commission;
+  const still = useReducedMotion();
 
-          <div className="flex items-center gap-2.5">
-            {partner.trusted_centre ? (
-              <span className="hidden items-center gap-1 rounded-full bg-[#ECFAF2] px-2.5 py-1 text-xs font-bold text-[#0F6B3F] sm:inline-flex">
-                <SealCheck size={14} weight="fill" /> Trusted Centre
-              </span>
-            ) : null}
-            <form action={partnerSignOut}>
-              <button
-                type="submit"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#DCE2EB] bg-white px-3 text-xs font-bold text-[#384458] hover:bg-[#F4F6FA]"
-              >
-                <SignOut size={15} weight="bold" />
-                <span>Log out</span>
-              </button>
-            </form>
-          </div>
+  return (
+    <div className="min-h-dvh bg-background">
+      <header className="border-b bg-card">
+        <div className="hub-wrap flex h-[72px] items-center justify-between gap-1">
+          <Brand isSubdomain={isSubdomain} />
+          <form action={partnerSignOut}>
+            <button
+              type="submit"
+              className="flex min-h-12 min-w-10 items-center justify-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+              aria-label="Log out"
+            >
+              <SignOut size={20} weight="bold" />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
+          </form>
         </div>
       </header>
 
-      <main className="st-wrap space-y-6 py-6 sm:py-8">
+      <main className="hub-wrap space-y-5 py-7 sm:py-10">
+        <div className="hub-enter mb-7 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 break-words">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Welcome, {partner.full_name.trim().split(" ")[0]}
+            </h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {partner.organization_name || partner.full_name} · {INDUSTRY_LABEL[partner.industry] ?? partner.industry}
+            </p>
+          </div>
+          {partner.trusted_centre && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-2 text-xs font-bold text-success">
+              <SealCheck size={18} weight="fill" /> Trusted Centre
+            </span>
+          )}
+        </div>
+        {!settings.enabled && (
+          <p className="rounded-xl bg-warning-soft p-4 text-sm text-on-warning-soft">
+            Referrals and withdrawals are currently paused.
+          </p>
+        )}
         {/* Account status warning if not active */}
         {partner.status !== "active" ? (
           <div className="flex items-start gap-3 rounded-2xl border border-[#F6C970] bg-[#FDF3E0] p-4 text-sm text-[#66450C]">
@@ -136,242 +188,185 @@ export function PartnerDashboardClient({
           </div>
         ) : null}
 
-        {/* Top Spotlight: Referral Code + Withdraw Progress */}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,.75fr)]">
-          {/* Referral code hero card */}
-          <section className="relative overflow-hidden rounded-3xl bg-[#0B1F44] p-6 text-white shadow-[0_20px_44px_-18px_rgba(11,31,68,.45)] sm:p-7">
-            <div
-              className="pointer-events-none absolute -right-24 -top-24 size-72 bg-[radial-gradient(closest-side,rgba(242,178,51,.22),transparent)]"
-              aria-hidden
-            />
-            <div className="relative">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-lg font-bold text-white sm:text-xl">Your Partner Referral Code</h1>
-                <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#F9D99A] tabular-nums">
-                  {naira(settings.per_student_kobo)} / qualified student
-                </span>
-              </div>
-
-              <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-[#F2B233]/35 bg-[#06132B]/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-mono text-2xl font-bold tracking-[0.12em] text-[#F2B233] sm:text-3xl">
-                    {partner.referral_code}
-                  </p>
-                  <p className="mt-1 text-xs text-[#98B6DB]">
-                    Students enter this code when signing up on SolutionTee CBT ({qualifyMeta.short.toLowerCase()}).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={copyCode}
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F2B233] px-4 text-sm font-bold text-[#0B1F44] transition-transform hover:-translate-y-0.5"
-                >
-                  {copied ? <Check size={16} weight="bold" /> : <Copy size={16} weight="bold" />}
-                  {copied ? "Copied!" : "Copy Code"}
-                </button>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={shareWhatsApp}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#1FA463] px-4 text-xs font-bold text-white hover:bg-[#14874F]"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/third-party/whatsapp.svg" alt="" className="size-4 brightness-0 invert" />
-                  Share on WhatsApp
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFlyerOpen(true)}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/18 bg-white/8 px-4 text-xs font-bold text-white hover:bg-white/15"
-                >
-                  <ImageIcon size={16} weight="bold" />
-                  Download Printable Flyer
-                </button>
-              </div>
-
-              {(settings.premium_commission.enabled || settings.student_discount.enabled) ? (
-                <div className="mt-4 flex flex-wrap gap-2 text-xs text-[#C9D5EA]">
-                  {settings.premium_commission.enabled ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/8 px-2.5 py-1">
-                      <Gift size={14} weight="fill" className="text-[#F2B233]" />
-                      Premium bonus:{" "}
-                      <strong className="text-white">
-                        {settings.premium_commission.mode === "fixed"
-                          ? naira(settings.premium_commission.value)
-                          : `${settings.premium_commission.value}%`}
-                      </strong>
-                    </span>
-                  ) : null}
-                  {settings.student_discount.enabled ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/8 px-2.5 py-1">
-                      <Coins size={14} weight="fill" className="text-[#7FD8A6]" />
-                      Your students get <strong className="text-white">{settings.student_discount.pct}% off</strong> Premium
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </section>
-
-          {/* Withdrawal Progress & CTA Panel */}
-          <section className="flex flex-col justify-between rounded-3xl border border-[#DCE2EB] bg-white p-6 shadow-xs">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="hub-enter hub-banner flex min-w-0 flex-col justify-between gap-6 rounded-[22px] p-6 text-white sm:p-8">
             <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#4F5B70]">Available Balance</span>
-                <Wallet size={20} weight="fill" className="text-[#2563B3]" />
-              </div>
-              <p className="mt-2 text-3xl font-bold tracking-tight text-[#0B1F44] tabular-nums">
+              <h2 className="flex items-center gap-2 text-sm font-bold">
+                <Wallet weight="duotone" size={23} /> Available balance
+              </h2>
+              <p className="mt-3 text-[clamp(32px,4vw,50px)] leading-tight font-bold tracking-tight break-all tabular-nums">
                 {naira(summary.available_kobo)}
               </p>
-
-              {/* Progress bar toward minimum withdrawal */}
-              <div className="mt-4">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[#4F5B70]">Minimum withdrawal: {naira(settings.min_withdrawal_kobo)}</span>
-                  <span className={summary.available_kobo >= settings.min_withdrawal_kobo ? "text-[#14874F]" : "text-[#2563B3]"}>
-                    {progressPct}%
-                  </span>
-                </div>
-                <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#EAEEF4]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      summary.available_kobo >= settings.min_withdrawal_kobo ? "bg-[#1FA463]" : "bg-[#2563B3]"
-                    }`}
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-[#6B778C]">
-                  Daily limit: {naira(settings.max_daily_withdrawal_kobo)}/day · Remaining today:{" "}
-                  <strong className="text-[#0B1F44] tabular-nums">{naira(summary.remaining_daily_kobo)}</strong>
-                </p>
-              </div>
             </div>
-
-            <div className="mt-5">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                <span>Withdrawal minimum of {naira(settings.min_withdrawal_kobo)}</span>
+                <strong>{progressPct}%</strong>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-white/20">
+                <div
+                  className="hub-progress h-full origin-left rounded-full bg-gold"
+                  style={{ transform: `scaleX(${progressPct / 100})` }}
+                />
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-blue-100">
+                {naira(summary.remaining_daily_kobo)} left of your {naira(settings.max_daily_withdrawal_kobo)} daily
+                limit
+              </p>
+            </div>
+            <div>
               <button
                 type="button"
                 disabled={!canWithdraw}
                 onClick={() => setWithdrawOpen(true)}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1F44] px-5 text-sm font-bold text-white transition-colors hover:bg-[#13284F] disabled:cursor-not-allowed disabled:bg-[#DCE2EB] disabled:text-[#6B778C]"
+                className="hub-btn hub-gold w-full"
               >
-                {summary.available_kobo < settings.min_withdrawal_kobo ? (
+                {canWithdraw ? (
                   <>
-                    <LockSimple size={16} weight="bold" />
-                    Earn {naira(settings.min_withdrawal_kobo - summary.available_kobo)} more to withdraw
+                    Withdraw to bank <ArrowUpRight size={17} weight="bold" />
                   </>
                 ) : (
                   <>
-                    <Bank size={17} weight="fill" className="text-[#F2B233]" />
-                    Withdraw to Nigerian Bank
-                    <ArrowUpRight size={16} weight="bold" />
+                    <LockSimple size={18} weight="bold" />
+                    {!settings.enabled || partner.status !== "active"
+                      ? "Withdrawals unavailable"
+                      : summary.available_kobo < settings.min_withdrawal_kobo
+                        ? `Earn ${naira(settings.min_withdrawal_kobo - summary.available_kobo)} more to withdraw`
+                        : "Daily limit reached"}
                   </>
                 )}
               </button>
-              {partner.bank_name && partner.account_number ? (
-                <p className="mt-2.5 text-center text-[11px] text-[#6B778C]">
-                  Saved bank: {partner.bank_name} ({partner.account_number})
+              {partner.bank_name && partner.account_number && (
+                <p className="mt-2 text-center text-xs text-blue-100">
+                  {partner.bank_name} · {partner.account_number}
                 </p>
-              ) : null}
+              )}
+            </div>
+          </section>
+          <section
+            className="hub-enter hub-panel flex flex-col justify-between gap-5 p-6 sm:p-8"
+            style={{ animationDelay: "60ms" }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold tracking-tight">Your referral code</h2>
+              <span className="rounded-full bg-success-soft px-3 py-1.5 text-xs font-bold text-on-success-soft">
+                {naira(settings.per_student_kobo)} per qualified student
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[var(--hub-blue)] bg-info-soft p-3 pl-4">
+              <p className="font-mono text-2xl font-bold tracking-wider break-all text-on-info-soft select-all sm:text-3xl">
+                {partner.referral_code}
+              </p>
+              <button className="hub-btn max-sm:grow" onClick={copyCode}>
+                {copied ? <Check size={18} weight="bold" /> : <Copy size={18} weight="bold" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Students enter this code when they sign up. {qualifyMeta.detail}
+            </p>
+            {(bonus.enabled || discountPct != null) && (
+              <div className="flex flex-wrap gap-3 text-xs font-bold">
+                {bonus.enabled && (
+                  <span>Premium bonus · {bonus.mode === "fixed" ? naira(bonus.value) : `${bonus.value}%`}</span>
+                )}
+                {discountPct != null && <span>Student discount · {discountPct}%</span>}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <button onClick={shareWhatsApp} className="hub-btn hub-outline grow">
+                <Image src="/third-party/whatsapp.svg" alt="" width={21} height={21} /> Share on WhatsApp
+              </button>
+              <button onClick={() => setFlyerOpen(true)} className="hub-btn hub-outline grow">
+                <ImageIcon size={19} weight="duotone" />
+                Printable flyer
+              </button>
             </div>
           </section>
         </div>
 
-        {/* KPI Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[#DCE2EB] bg-white p-4 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#4F5B70]">
-              <span>Qualified Students</span>
-              <UsersThree size={18} weight="fill" className="text-[#2563B3]" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-[#0B1F44] tabular-nums">{summary.qualified_count}</p>
-            <p className="mt-0.5 text-xs text-[#6B778C] tabular-nums">{summary.pending_count} pending qualification</p>
-          </div>
-
-          <div className="rounded-2xl border border-[#DCE2EB] bg-white p-4 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#4F5B70]">
-              <span>Total Earned</span>
-              <Coins size={18} weight="fill" className="text-[#D99A1E]" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-[#0B1F44] tabular-nums">{naira(summary.total_earned_kobo)}</p>
-            <p className="mt-0.5 text-xs text-[#6B778C]">Lifetime partner rewards</p>
-          </div>
-
-          <div className="rounded-2xl border border-[#DCE2EB] bg-white p-4 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#4F5B70]">
-              <span>Total Paid Out</span>
-              <Bank size={18} weight="fill" className="text-[#14874F]" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-[#14874F] tabular-nums">{naira(summary.total_withdrawn_kobo)}</p>
-            <p className="mt-0.5 text-xs text-[#6B778C]">Sent to your bank</p>
-          </div>
-
-          <div className="rounded-2xl border border-[#DCE2EB] bg-white p-4 sm:p-5">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#4F5B70]">
-              <span>Premium Bonuses</span>
-              <Gift size={18} weight="fill" className="text-[#2563B3]" />
-            </div>
-            <p className="mt-2 text-2xl font-bold text-[#0B1F44] tabular-nums">{naira(summary.premium_earned_kobo)}</p>
-            <p className="mt-0.5 text-xs text-[#6B778C] tabular-nums">
-              {settings.premium_commission.enabled
-                ? `${summary.premium_students_count} Premium upgrades`
-                : "Bonus currently off"}
-            </p>
-          </div>
-        </div>
-
-        {/* Activity Tabs */}
-        <section className="rounded-3xl border border-[#DCE2EB] bg-white shadow-xs">
-          <div className="flex flex-wrap items-center gap-1 border-b border-[#EAEEF4] px-4 pt-3 sm:px-6">
-            {([
-              ["students", `Referred Students (${referrals.length})`],
-              ["ledger", `Earnings Ledger (${ledger.length})`],
-              ["withdrawals", `Withdrawals (${withdrawals.length})`],
-            ] as [TabKey, string][]).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`relative px-4 py-3 text-sm font-bold transition-colors ${
-                  tab === key ? "text-[#0B1F44]" : "text-[#6B778C] hover:text-[#0B1F44]"
-                }`}
-              >
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {stats.map(({ label, value, note, icon: Icon, color }, i) => (
+            <div key={label} className="hub-panel hub-enter p-4 sm:p-5" style={{ animationDelay: `${100 + i * 50}ms` }}>
+              <div className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted-foreground">
+                <span className={`grid size-9 place-items-center rounded-xl ${color}`}>
+                  <Icon size={21} weight="duotone" />
+                </span>
                 {label}
-                {tab === key ? <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#F2B233]" /> : null}
-              </button>
-            ))}
+              </div>
+              <p className="mt-3 text-xl font-bold tracking-tight break-all tabular-nums sm:text-2xl">{value}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{note}</p>
+            </div>
+          ))}
+        </div>
+        <section className="hub-panel hub-enter" style={{ animationDelay: "180ms" }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-6">
+            <h2 className="text-lg font-bold">Recent activity</h2>
+            <div className="flex rounded-xl bg-muted p-1 max-sm:w-full" role="group" aria-label="Activity view">
+              {activity.map(({ key, label, count }) => (
+                <button
+                  key={key}
+                  aria-pressed={key === tab}
+                  onClick={() => setTab(key)}
+                  className="relative isolate min-h-10 flex-1 rounded-lg px-2 text-xs font-bold text-muted-foreground aria-pressed:text-foreground sm:px-4 sm:text-sm"
+                >
+                  {tab === key && (
+                    <motion.span
+                      layoutId="partner-activity"
+                      className="absolute inset-0 -z-10 rounded-lg bg-card shadow-sm"
+                      transition={{ duration: still ? 0 : 0.25 }}
+                    />
+                  )}
+                  {label}
+                  <span className="ml-1.5 hidden text-xs text-muted-foreground sm:inline">{count}</span>
+                </button>
+              ))}
+            </div>
           </div>
-
-          <div className="p-4 sm:p-6">
+          <div key={tab} className="hub-enter p-4 sm:p-6">
+            {tab === "students" && referrals.length > 0 && (
+              <input
+                className="hub-input mb-5 max-w-sm"
+                type="search"
+                value={query}
+                aria-label="Search recent students"
+                placeholder="Search recent students or status"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
             {tab === "students" ? (
               referrals.length === 0 ? (
                 <div className="py-12 text-center">
                   <UsersThree size={36} className="mx-auto text-[#98A3B5]" />
-                  <p className="mt-3 text-base font-bold text-[#0B1F44]">No students have used your code yet</p>
-                  <p className="mx-auto mt-1 max-w-md text-sm text-[#4F5B70]">
-                    Share <strong className="font-mono text-[#0B1F44]">{partner.referral_code}</strong> on WhatsApp or print your flyer for your classroom or centre.
+                  <p className="mt-3 text-base font-bold text-foreground">No students have used your code yet</p>
+                  <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                    Share <strong className="font-mono text-foreground">{partner.referral_code}</strong> on WhatsApp or
+                    print your flyer for your classroom or centre.
                   </p>
                 </div>
+              ) : students.length === 0 ? (
+                <p className="py-6 text-sm text-muted-foreground">No recent students match your search.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] text-left text-sm">
+                  <table className="hub-table w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#EAEEF4] text-xs font-bold text-[#6B778C]">
+                      <tr className="border-b border-border text-xs font-bold text-muted-foreground">
                         <th className="pb-3 pr-4">Student</th>
                         <th className="pb-3 pr-4">Joined</th>
                         <th className="pb-3 pr-4">Status</th>
                         <th className="pb-3 text-right">Earned</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAEEF4]">
-                      {referrals.map((r) => (
+                    <tbody className="divide-y divide-border">
+                      {students.map((r) => (
                         <tr key={r.id}>
                           <td className="py-3.5 pr-4">
-                            <p className="font-bold text-[#0B1F44]">{r.student_label}</p>
-                            <p className="text-xs text-[#6B778C]">{r.email_masked}</p>
+                            <p className="font-bold text-foreground">{r.student_label}</p>
+                            <p className="text-xs text-muted-foreground">{r.email_masked}</p>
                           </td>
-                          <td className="py-3.5 pr-4 text-xs text-[#4F5B70] tabular-nums">{fmtDate(r.created_at)}</td>
+                          <td className="py-3.5 pr-4 text-xs text-muted-foreground tabular-nums">
+                            {fmtDate(r.created_at)}
+                          </td>
                           <td className="py-3.5 pr-4">
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
@@ -382,14 +377,18 @@ export function PartnerDashboardClient({
                                     : "bg-[#FFF5E8] text-[#8F4B08]"
                               }`}
                             >
-                              {r.status === "qualified" ? "Qualified" : r.status === "blocked" ? "Not counted" : "Pending"}
+                              {r.status === "qualified"
+                                ? "Qualified"
+                                : r.status === "blocked"
+                                  ? "Not counted"
+                                  : "Pending"}
                             </span>
-                            {r.reason ? <p className="mt-1 text-xs text-[#6B778C]">{r.reason}</p> : null}
+                            {r.reason ? <p className="mt-1 text-xs text-muted-foreground">{r.reason}</p> : null}
                           </td>
                           <td className="py-3.5 text-right font-bold tabular-nums">
-                            <span className="text-[#0B1F44]">{naira(r.signup_reward_kobo + r.premium_kobo)}</span>
+                            <span className="text-foreground">{naira(r.signup_reward_kobo + r.premium_kobo)}</span>
                             {r.premium_kobo > 0 ? (
-                              <span className="block text-[11px] font-semibold text-[#14874F]">
+                              <span className="block text-[11px] font-semibold text-success">
                                 incl. {naira(r.premium_kobo)} Premium
                               </span>
                             ) : null}
@@ -404,20 +403,20 @@ export function PartnerDashboardClient({
 
             {tab === "ledger" ? (
               ledger.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[#4F5B70]">
+                <div className="py-12 text-center text-sm text-muted-foreground">
                   Your earnings and withdrawal entries will appear here as soon as students qualify.
                 </div>
               ) : (
-                <div className="divide-y divide-[#EAEEF4]">
+                <div className="divide-y divide-border">
                   {ledger.map((l) => (
                     <div key={l.id} className="flex items-center justify-between gap-4 py-3.5">
                       <div>
-                        <p className="text-sm font-semibold text-[#0B1F44]">{l.note}</p>
-                        <p className="mt-0.5 text-xs text-[#6B778C]">{fmtDate(l.created_at)}</p>
+                        <p className="text-sm font-semibold text-foreground">{l.note}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{fmtDate(l.created_at)}</p>
                       </div>
                       <span
                         className={`shrink-0 text-sm font-bold tabular-nums ${
-                          l.amount_kobo >= 0 ? "text-[#14874F]" : "text-[#0B1F44]"
+                          l.amount_kobo >= 0 ? "text-success" : "text-foreground"
                         }`}
                       >
                         {l.amount_kobo >= 0 ? `+${naira(l.amount_kobo)}` : `-${naira(Math.abs(l.amount_kobo))}`}
@@ -430,17 +429,19 @@ export function PartnerDashboardClient({
 
             {tab === "withdrawals" ? (
               withdrawals.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[#4F5B70]">
+                <div className="py-12 text-center text-sm text-muted-foreground">
                   No withdrawals yet. Once your balance hits {naira(settings.min_withdrawal_kobo)}, tap{" "}
-                  <strong>Withdraw to Nigerian Bank</strong> above.
+                  <strong>Withdraw to bank</strong> above.
                 </div>
               ) : (
-                <div className="divide-y divide-[#EAEEF4]">
+                <div className="divide-y divide-border">
                   {withdrawals.map((w) => (
                     <div key={w.id} className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-base font-bold text-[#0B1F44] tabular-nums">{naira(w.amount_kobo)}</span>
+                          <span className="text-base font-bold text-foreground tabular-nums">
+                            {naira(w.amount_kobo)}
+                          </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
                               w.status === "paid"
@@ -461,14 +462,14 @@ export function PartnerDashboardClient({
                                     : "Failed (refunded)"}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-[#4F5B70]">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {w.bank_name} · {w.account_masked} ({w.account_name})
                         </p>
                         {w.admin_note || w.fail_reason ? (
                           <p className="mt-1 text-xs text-[#8F4B08]">{w.admin_note || w.fail_reason}</p>
                         ) : null}
                       </div>
-                      <div className="flex items-center gap-1 text-xs text-[#6B778C] tabular-nums">
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                         <Clock size={14} />
                         {fmtDate(w.paid_at ?? w.created_at)}
                       </div>

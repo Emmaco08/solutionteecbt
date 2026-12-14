@@ -1,3 +1,4 @@
+import "./hub.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -13,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function PartnerLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh bg-background text-foreground selection:bg-[#F2B233]/30 selection:text-[#0B1F44]">{children}</div>;
+  return <div className="hub min-h-dvh bg-card selection:bg-[#F2B233]/30 selection:text-[#0B1F44]">{children}</div>;
 }

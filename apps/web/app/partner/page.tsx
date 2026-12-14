@@ -1,13 +1,22 @@
+import LoadingPartner from "./loading";
 import { Suspense } from "react";
 import { isPartnerSubdomain, partnerPublicConfig } from "@/lib/partner";
 import { PartnerNav } from "./_components/nav";
 import { PartnerHero } from "./_components/hero";
 import { EarningsCalculator } from "./_components/calculator";
-import { BonusPerks, FinalCta, HowItWorks, PartnerFaq, PartnerFooter, TrustStrip, WhoCanJoin } from "./_components/sections";
+import {
+  BonusPerks,
+  FinalCta,
+  HowItWorks,
+  PartnerFaq,
+  PartnerFooter,
+  TrustStrip,
+  WhoCanJoin,
+} from "./_components/sections";
 
 export default function PartnerLandingPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#06132B]" />}>
+    <Suspense fallback={<LoadingPartner />}>
       <PartnerLandingContent />
     </Suspense>
   );
@@ -17,7 +26,7 @@ async function PartnerLandingContent() {
   const [cfg, isSub] = await Promise.all([partnerPublicConfig(), isPartnerSubdomain()]);
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
-      <PartnerNav isSubdomain={isSub} />
+      <PartnerNav enabled={cfg.enabled} isSubdomain={isSub} />
       <main>
         <PartnerHero cfg={cfg} isSubdomain={isSub} />
         <TrustStrip cfg={cfg} />
@@ -26,9 +35,9 @@ async function PartnerLandingContent() {
         <WhoCanJoin />
         <BonusPerks cfg={cfg} />
         <PartnerFaq cfg={cfg} />
-        <FinalCta isSubdomain={isSub} />
+        {cfg.enabled && <FinalCta isSubdomain={isSub} />}
       </main>
-      <PartnerFooter isSubdomain={isSub} />
+      <PartnerFooter enabled={cfg.enabled} isSubdomain={isSub} />
     </div>
   );
 }

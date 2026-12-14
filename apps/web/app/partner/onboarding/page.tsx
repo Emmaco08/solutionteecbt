@@ -1,12 +1,15 @@
+import LoadingPartner from "../loading";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { isPartnerSubdomain, partnerDashboardData } from "@/lib/partner";
 import { partnerPath } from "@/lib/partner-shared";
 import { PartnerOnboardingClient } from "./onboarding-ui";
 
+export const metadata = { title: "Complete your profile" };
+
 export default function PartnerOnboardingPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#06132B]" />}>
+    <Suspense fallback={<LoadingPartner />}>
       <OnboardingGate />
     </Suspense>
   );

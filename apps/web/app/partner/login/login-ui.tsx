@@ -7,8 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { partnerPath } from "@/lib/partner-shared";
 import { GoogleAuthButton, PartnerAuthShell } from "../_components/auth-shell";
 
-const INPUT_CLS =
-  "h-11 w-full rounded-xl border border-[#DCE2EB] bg-white px-3.5 text-sm text-[#06132B] placeholder:text-[#6B778C] focus:border-[#2563B3] focus:outline-none focus:ring-2 focus:ring-[#2563B3]/20";
+const INPUT_CLS = "hub-input";
 
 export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain: boolean; initialError?: string }) {
   const router = useRouter();
@@ -50,20 +49,23 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
 
   return (
     <PartnerAuthShell
-      title="Welcome back, Partner"
-      subtitle="Log in to view your referral code, student sign-ups, and bank withdrawals."
+      title="Welcome back"
+      subtitle="Log in to manage your referrals and earnings."
       isSubdomain={isSubdomain}
       footer={
         <>
-          New to SolutionTee Partnering Hub?{" "}
-          <Link href={partnerPath("/signup", isSubdomain)} className="font-bold text-[#F2B233] hover:underline">
-            Create free account
+          New to Partner Hub?{" "}
+          <Link href={partnerPath("/signup", isSubdomain)} className="font-bold text-[var(--hub-blue)] hover:underline">
+            Create a free account
           </Link>
         </>
       }
     >
       {error ? (
-        <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]">
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#F09A9A] bg-[#FDEEEE] p-3.5 text-sm text-[#921F1F]"
+        >
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -73,14 +75,16 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
         <GoogleAuthButton isSubdomain={isSubdomain} label="Continue with Google" onError={setError} />
 
         <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#DCE2EB]" />
-          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-[#6B778C]">or log in with email</span>
-          <div className="h-px flex-1 bg-[#DCE2EB]" />
+          <div className="h-px flex-1 bg-border" />
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-muted-foreground">
+            or log in with email
+          </span>
+          <div className="h-px flex-1 bg-border" />
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label htmlFor="pl-email" className="mb-1.5 block text-xs font-bold text-[#0B1F44]">
+            <label htmlFor="pl-email" className="mb-1.5 block text-xs font-bold text-foreground">
               Email address
             </label>
             <input
@@ -97,10 +101,13 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor="pl-password" className="text-xs font-bold text-[#0B1F44]">
+              <label htmlFor="pl-password" className="text-xs font-bold text-foreground">
                 Password
               </label>
-              <Link href={partnerPath("/forgot", isSubdomain)} className="text-xs font-semibold text-[#2563B3] hover:underline">
+              <Link
+                href={partnerPath("/forgot", isSubdomain)}
+                className="text-xs font-semibold text-[var(--hub-blue)] hover:underline"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -113,25 +120,21 @@ export function PartnerLoginClient({ isSubdomain, initialError }: { isSubdomain:
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className={`${INPUT_CLS} pr-10`}
+                className={`${INPUT_CLS} hub-password`}
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
                 aria-label={showPw ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B778C] hover:text-[#0B1F44]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 {showPw ? <EyeSlash size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1F44] px-5 text-sm font-bold text-white transition-colors hover:bg-[#13284F] disabled:opacity-60"
-          >
-            {busy ? "Signing in…" : "Log in to Dashboard"}
+          <button type="submit" disabled={busy} className="hub-btn w-full">
+            {busy ? "Signing in…" : "Log in"}
             <ArrowRight size={16} weight="bold" />
           </button>
         </form>
