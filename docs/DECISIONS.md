@@ -2156,3 +2156,31 @@ the text size. A badges screen was added to the laptop screenshot check (test_sh
 - The laptop screenshot test now loads the KaTeX fonts, so maths in the screens draws like the app (it drew empty boxes),
   and its first question is written in LaTeX like real questions.
 - The installer is not code-signed yet, so Windows warns on first run. Recommended before paid spend on this ad.
+
+
+## D-187 — SolutionTee Partnering Hub (14 Dec 2026)
+- Owner launched a grassroots marketing strategy distributing printed letters pointing schools, tutorial classes, JAMB
+  centres, cybercafés, teachers, student ambassadors, and education creators to `https://partnerhub.solutiontee.com`.
+- **Architecture (Approach 1):** Lives inside `apps/web` on the existing `solutiontee-cbt` Vercel project with host
+  rewrites in `proxy.ts` (`partnerhub.solutiontee.com` → `/partner/*`, `/login`, `/signup`, `/forgot`, `/onboarding`,
+  `/dashboard`, `/auth/callback`), and dedicated Supabase tables (`partners`, `partner_referrals`, `partner_withdrawals`,
+  `partner_ledger`) plus `app_settings.partner_hub` (migration `20261214161146_partnering_hub.sql`). Design doc:
+  `docs/superpowers/specs/2026-12-14-partnering-hub-design.md`; plan: `docs/plans/partnering-hub.md`.
+- **Zero mobile app update required:** Partner referral codes follow the exact regex `^[A-Z]{2,20}-[A-Z0-9]{4}$`
+  already validated by `apps/mobile` (Play Store, website APK, and Windows builds) and are globally unique across both
+  `partners.referral_code` and `profiles.referral_code`. `private.handle_new_user` and `public.referral_apply` route
+  partner codes to `partner_referrals` automatically without affecting student-to-student XP referrals.
+- **Anti-fraud & Trusted Centres:** Qualification rule is configurable in Admin (`verified_signup` / `profile_complete`
+  / `first_test`, defaulting to `first_test`). Normal partners require unique student devices; verified schools and JAMB
+  CBT labs can be flagged **Trusted Centre** in Admin to permit shared lab devices while still blocking self-referrals
+  and duplicate accounts.
+- **Ledger & Payouts:** Double-entry append-only `partner_ledger` (credits, withdrawal holds, refund releases, clawbacks,
+  and audited admin adjustments). Supports min withdrawal and Africa/Lagos daily max withdrawal limits, Paystack NUBAN
+  account verification, and 3 Admin payout modes (`manual`, `paystack_approve`, `paystack_auto`) backed by updated
+  `paystack` (v27) and `paystack-webhook` (v17) Edge Functions with `pt_` transfer references and safe requeue fallback.
+- **Admin Mini-Features (toggleable at `admin.solutiontee.com/admin/partners`):**
+  1. **Premium Student Referral Commission:** Fixed ₦ or % commission on referred students' Paystack or Google Play
+     Premium upgrades (first purchase or every renewal), with automatic ledger clawback on payment refund.
+  2. **Referred Student Discount:** Automatic % discount in `private.price` for referred students paying for Premium on
+     Paystack (first purchase or every renewal), combined safely with promo codes (higher discount wins, never stacked).
+

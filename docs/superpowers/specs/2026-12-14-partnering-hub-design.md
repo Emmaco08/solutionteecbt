@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-14  
 **Branch:** `claude/clever-gates-rdt2wx`  
-**Decision ID (planned):** `D-187`  
-**Status:** Draft — awaiting owner approval before implementation planning
+**Decision ID:** `D-187`  
+**Status:** Approved & Implemented (D-187)
 
 ---
 

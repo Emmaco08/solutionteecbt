@@ -621,3 +621,117 @@ export function outboxEmail(kind: string, name: string, data: Record<string, unk
     default: return null;
   }
 }
+
+/* ------------------------------------------------------------------ SolutionTee Partnering Hub (D-187) */
+const PARTNER_SITE = "https://partnerhub.solutiontee.com";
+
+export function partnerSignupCodeEmail(name: string, code: string) {
+  const hi = first(name) ? `Hi ${esc(first(name))},` : "Hi,";
+  return {
+    subject: `${code} is your SolutionTee Partnering Hub code`,
+    html: layout({
+      title: "Confirm your partner account",
+      preheader: `Your code is ${code}. Enter it to finish setting up your Partnering Hub account.`,
+      heading: "Confirm your email address",
+      body:
+        p(hi) +
+        p("Thanks for joining the SolutionTee Partnering Hub. Enter this code on the website to verify your email and get your referral code:") +
+        codeBox(code, "Works once and expires soon.") +
+        small("If you did not apply to SolutionTee Partnering Hub, you can ignore this email.") +
+        signoff,
+      why: "You are receiving this because this email address was used to register on partnerhub.solutiontee.com.",
+    }),
+    text: `${first(name) ? `Hi ${first(name)},` : "Hi,"}\n\nYour SolutionTee Partnering Hub verification code is: ${code}\n\nEnter it on ${PARTNER_SITE} to finish setting up your account.${footText()}`,
+  };
+}
+
+export function partnerWelcomeEmail(name: string, referralCode: string, pendingApproval = false) {
+  const n = first(name) ? esc(first(name)) : "there";
+  return {
+    subject: `Welcome to SolutionTee Partnering Hub — your code is ${referralCode}`,
+    html: layout({
+      title: "Welcome to Partnering Hub",
+      preheader: `Your referral code is ${referralCode}. Share it with students to start earning.`,
+      heading: `Welcome to SolutionTee Partnering Hub, ${n}`,
+      body:
+        p(pendingApproval
+          ? "Your partner account is registered and waiting for quick review by our team. Here is your reserved referral code:"
+          : "Your partner account is active. Share your referral code below with students — every qualified sign-up reflects live on your dashboard:") +
+        codeBox(referralCode, "Students enter this code when creating their SolutionTee CBT account.") +
+        steps([
+          ["Share your code", "Give it to students in class, on your noticeboard, or via WhatsApp."],
+          ["Track sign-ups live", "See pending and qualified students plus your naira balance anytime."],
+          ["Withdraw to your bank", "Once you reach the minimum threshold, request payout straight to any Nigerian bank."],
+        ]) +
+        button("Open Partner Dashboard", `${PARTNER_SITE}/dashboard`) +
+        signoff,
+      why: "You are receiving this because you registered on SolutionTee Partnering Hub.",
+    }),
+    text: `Hi ${first(name) || "there"},\n\nWelcome to SolutionTee Partnering Hub.\n\nYour referral code is: ${referralCode}\n\nOpen your dashboard: ${PARTNER_SITE}/dashboard${footText()}`,
+  };
+}
+
+export function partnerWithdrawalRequestedEmail(name: string, amountNaira: string, bankName: string, accountMasked: string, autoMode: boolean) {
+  return {
+    subject: `Withdrawal request received (${amountNaira})`,
+    html: layout({
+      title: "Withdrawal requested",
+      preheader: `We received your ${amountNaira} withdrawal request to ${bankName}.`,
+      heading: "Withdrawal request received",
+      body:
+        p(hello(name)) +
+        p(autoMode
+          ? "We received your withdrawal request and are sending it to your bank account now."
+          : "We received your withdrawal request. Our team will process your payout shortly.") +
+        details([
+          ["Amount", esc(amountNaira)],
+          ["Bank", esc(bankName)],
+          ["Account", esc(accountMasked)],
+        ]) +
+        button("View withdrawal status", `${PARTNER_SITE}/dashboard`) +
+        signoff,
+    }),
+    text: `${helloText(name)}\n\nWe received your withdrawal request for ${amountNaira} to ${bankName} (${accountMasked}).\n\nCheck status: ${PARTNER_SITE}/dashboard${footText()}`,
+  };
+}
+
+export function partnerWithdrawalPaidEmail(name: string, amountNaira: string, bankName: string, accountMasked: string) {
+  return {
+    subject: `${amountNaira} sent to your bank account`,
+    html: layout({
+      title: "Payout sent",
+      preheader: `Your Partnering Hub payout of ${amountNaira} has been sent to ${bankName}.`,
+      heading: "Your payout has been sent",
+      body:
+        p(hello(name)) +
+        p("Good news — your SolutionTee Partnering Hub withdrawal has been paid.") +
+        details([
+          ["Amount paid", esc(amountNaira)],
+          ["Bank", esc(bankName)],
+          ["Account", esc(accountMasked)],
+        ]) +
+        button("Open Partner Dashboard", `${PARTNER_SITE}/dashboard`) +
+        signoff,
+    }),
+    text: `${helloText(name)}\n\nYour Partnering Hub payout of ${amountNaira} has been sent to ${bankName} (${accountMasked}).\n\n${PARTNER_SITE}/dashboard${footText()}`,
+  };
+}
+
+export function partnerWithdrawalRejectedEmail(name: string, amountNaira: string, reason: string) {
+  return {
+    subject: `Update on your ${amountNaira} withdrawal request`,
+    html: layout({
+      title: "Withdrawal returned to balance",
+      preheader: `Your ${amountNaira} withdrawal was returned to your Partnering Hub balance.`,
+      heading: "Your withdrawal was returned to your balance",
+      body:
+        p(hello(name)) +
+        p(`We could not complete your ${esc(amountNaira)} withdrawal request, so the full amount has been returned to your available Partnering Hub balance.`) +
+        note(`<b>Reason:</b> ${esc(reason)}`, "warn") +
+        button("Open Partner Dashboard", `${PARTNER_SITE}/dashboard`) +
+        signoff,
+    }),
+    text: `${helloText(name)}\n\nYour ${amountNaira} withdrawal request was returned to your available Partnering Hub balance.\n\nReason: ${reason}\n\n${PARTNER_SITE}/dashboard${footText()}`,
+  };
+}
+

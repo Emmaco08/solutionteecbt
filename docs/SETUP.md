@@ -574,3 +574,18 @@ Notes:
   `http://localhost:53682/**`, then Admin → Flags & settings → Sign in with Google → turn on "Also on the Windows app".
   Until then Windows users sign in with email and password.
 - Paystack on Windows opens in the student's browser; nothing to set up.
+
+## Partnering Hub — `partnerhub.solutiontee.com` (D-187)
+1. **Cloudflare DNS (for `solutiontee.com`):**
+   - Add **TXT** record: Name `_vercel`, Value `vc-domain-verify=partnerhub.solutiontee.com,199b2ea4feed5362254a`.
+   - Add **CNAME** record: Name `partnerhub`, Target `4b7b8010ae601d16.vercel-dns-017.com` (Proxy status: **DNS only / grey cloud** so Vercel issues SSL cleanly).
+   - Once saved, Vercel automatically verifies `partnerhub.solutiontee.com` and issues HTTPS.
+2. **Supabase Auth Redirect URLs (already configured):**
+   - `https://partnerhub.solutiontee.com/**` is whitelisted in Supabase Auth `uri_allow_list` for Google OAuth PKCE (`/auth/callback`). No extra Google Cloud Console client is required.
+3. **Admin configuration (`admin.solutiontee.com/admin/partners`):**
+   - Set your live per-student reward (₦), qualification rule (`verified_signup` / `profile_complete` / `first_test`), minimum withdrawal (₦), daily maximum withdrawal (₦), and payout mode (`manual` / `paystack_approve` / `paystack_auto`).
+   - Toggle **Mini-Feature 1 (Premium Student Referral Commission)** and **Mini-Feature 2 (Referred Student Discount)** on or off anytime; saving updates the live landing page (`partnerhub.solutiontee.com`) and pricing immediately.
+   - For verified schools or JAMB CBT centres using shared lab devices, switch on **Trusted Centre** on that partner's row in the Partners tab.
+4. **Paystack automated/1-click transfers:**
+   - Uses the same Paystack Transfer setup as §18 above (registered Paystack business, Transfer OTP disabled, funded Paystack balance, and `paystack_payouts` turned ON in `admin.solutiontee.com` → Flags & settings). Until `paystack_payouts` is ON, withdrawals stay safely in the Admin queue for manual bank transfer + **Mark paid**.
+

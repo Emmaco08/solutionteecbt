@@ -6095,10 +6095,10 @@ export type Database = {
           body?: string | null
           created_at?: string
           created_by?: string | null
-          data?: NonNullable<Json>
+          data?: Json
           deleted_at?: string | null
           exam_id?: number | null
-          files?: NonNullable<Json>
+          files?: Json
           id?: string
           is_free?: boolean
           kind: string
@@ -6122,10 +6122,10 @@ export type Database = {
           body?: string | null
           created_at?: string
           created_by?: string | null
-          data?: NonNullable<Json>
+          data?: Json
           deleted_at?: string | null
           exam_id?: number | null
-          files?: NonNullable<Json>
+          files?: Json
           id?: string
           is_free?: boolean
           kind?: string
@@ -7762,7 +7762,7 @@ export type Database = {
           p_bio?: string
           p_handle: string
           p_header?: number
-          p_id: string
+          p_id: string | null
           p_name: string
         }
         Returns: Json
@@ -7785,7 +7785,7 @@ export type Database = {
       }
       community_profile: { Args: { p_user: string }; Returns: Json }
       community_profile_decide: {
-        Args: { p_ok: boolean; p_reason?: string; p_user: string }
+        Args: { p_ok: boolean; p_reason?: string | null; p_user: string }
         Returns: Json
       }
       community_profile_save: {
@@ -8344,7 +8344,7 @@ export type Database = {
         Returns: Json
       }
       tutor_overview: { Args: Record<PropertyKey, never>; Returns: Json }
-      tutor_photo_save: { Args: { p_path: string }; Returns: Json }
+      tutor_photo_save: { Args: { p_path: string | null }; Returns: Json }
       tutor_profile_save: {
         Args: {
           p_bio: string
