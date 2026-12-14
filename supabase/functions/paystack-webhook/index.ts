@@ -67,14 +67,15 @@ Deno.serve(async (req) => {
       return json({ noted: true });
     }
 
-    // Prize payouts (D-090): never trusted on their own either; Paystack's transfer verify decides.
+    // Prize payouts (po_, D-090) and Partner Hub withdrawals (pt_, D-187): never trusted on their own; transfer verify decides.
     if (ev.event === "transfer.success" || ev.event === "transfer.failed" || ev.event === "transfer.reversed") {
       const reference = String(d.reference ?? "");
-      if (!reference.startsWith("po_")) return json({ ignored: "not ours" });
+      if (!reference.startsWith("po_") && !reference.startsWith("pt_")) return json({ ignored: "not ours" });
       const v = await paystack(`/transfer/verify/${encodeURIComponent(reference)}`, {}, mode);
       if (!v.ok) return json({ retry: true }, 503);
       const t = (v.body.data ?? {}) as Record<string, unknown>;
-      return json(await rpc("payout_result", { p_ref: reference, p_status: String(t.status ?? ""), p_transfer_code: (t.transfer_code as string) ?? null,
+      const fn = reference.startsWith("pt_") ? "partner_payout_result" : "payout_result";
+      return json(await rpc(fn, { p_ref: reference, p_status: String(t.status ?? ""), p_transfer_code: (t.transfer_code as string) ?? null,
         p_note: (t.failures as string) ?? (t.reason as string) ?? null }));
     }
 

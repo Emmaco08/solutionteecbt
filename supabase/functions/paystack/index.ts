@@ -242,6 +242,92 @@ async function payoutsOn(): Promise<boolean> {
   return data?.enabled === true;
 }
 
+// ---------------------------------------------------------------- Partnering Hub payouts (D-187)
+async function partnerWithdrawalRow(id: string) {
+  const { data } = await admin.from("partner_withdrawals").select("*").eq("id", id).maybeSingle();
+  return data as Record<string, unknown> | null;
+}
+
+async function verifyPartnerPayout(ref: string) {
+  const v = await paystack(`/transfer/verify/${encodeURIComponent(ref)}`);
+  if (!v.ok) return { ok: false, status: "processing" };
+  const d = (v.body.data ?? {}) as Record<string, unknown>;
+  return await rpc<Record<string, unknown>>("partner_payout_result", {
+    p_ref: ref,
+    p_status: String(d.status ?? ""),
+    p_transfer_code: (d.transfer_code as string) ?? null,
+    p_note: (d.failures as string) ?? (d.reason as string) ?? null,
+  });
+}
+
+async function sendPartnerTransfer(withdrawalId: string, actorId: string, auto: boolean) {
+  if (!(await payoutsOn())) {
+    if (auto) return json({ ok: true, status: "pending", queued: true, note: "Paystack payouts flag is off; queued for admin." });
+    return json({ error: "Paystack payouts are switched off (Flags & settings → paystack_payouts). Pay by hand, then click Mark paid." }, 409);
+  }
+  const b = await rpc<Record<string, unknown>>("partner_payout_begin", { p_withdrawal: withdrawalId, p_actor: actorId, p_auto: auto });
+  if (!b.ok) return json({ error: b.error }, 409);
+  const ref = String(b.ref);
+  let recipient = (b.recipient_code as string) ?? "";
+  if (!recipient) {
+    const rc = await paystack("/transferrecipient", {
+      method: "POST",
+      body: JSON.stringify({
+        type: "nuban",
+        name: b.name,
+        account_number: b.account_number,
+        bank_code: b.bank_code,
+        currency: "NGN",
+      }),
+    });
+    if (!rc.ok) {
+      const msg = `Recipient: ${String(rc.body?.message ?? rc.status).slice(0, 200)}`;
+      await rpc("partner_payout_result", { p_ref: ref, p_status: auto ? "requeue" : "failed", p_note: msg });
+      if (auto) return json({ ok: true, status: "pending", queued: true });
+      return json({ error: `Paystack refused the account: ${String(rc.body?.message ?? "")}` }, 502);
+    }
+    recipient = String(((rc.body.data ?? {}) as Record<string, unknown>).recipient_code ?? "");
+    await rpc("partner_payout_recipient", { p_partner: b.partner_id, p_withdrawal: withdrawalId, p_code: recipient });
+  }
+
+  const t = await paystack("/transfer", {
+    method: "POST",
+    body: JSON.stringify({
+      source: "balance",
+      amount: Number(b.amount_kobo),
+      recipient,
+      reference: ref,
+      currency: "NGN",
+      reason: "SolutionTee Partner Hub payout",
+    }),
+  });
+  const d = (t.body?.data ?? {}) as Record<string, unknown>;
+  if (!t.ok) {
+    const msg = String(t.body?.message ?? t.status);
+    const temporary = /balance|otp/i.test(msg);
+    await rpc("partner_payout_result", { p_ref: ref, p_status: temporary || auto ? "requeue" : "failed", p_note: msg.slice(0, 280) });
+    if (auto) return json({ ok: true, status: "pending", queued: true });
+    return json({
+      error: /balance/i.test(msg)
+        ? "Your Paystack balance is too low for this payout. Top it up, then try again."
+        : /otp/i.test(msg)
+          ? "Paystack wants an OTP for each transfer. Turn off transfer OTP in Paystack (SETUP §18), then try again."
+          : `Paystack refused the transfer: ${msg}`,
+    }, 502);
+  }
+  if (d.status === "otp") {
+    await rpc("partner_payout_result", { p_ref: ref, p_status: "requeue", p_note: "Transfer OTP is on in Paystack" });
+    if (auto) return json({ ok: true, status: "pending", queued: true });
+    return json({ error: "Paystack wants an OTP for each transfer. Turn off transfer OTP in Paystack (SETUP §18), then try again." }, 409);
+  }
+  const r = await rpc<Record<string, unknown>>("partner_payout_result", {
+    p_ref: ref,
+    p_status: String(d.status ?? "pending"),
+    p_transfer_code: (d.transfer_code as string) ?? null,
+  });
+  return json({ ok: true, status: r.status, data: r });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   // Setup check for the owner (GET ?health=1): says only whether the keys are set and in the same mode, never the keys.
@@ -460,6 +546,34 @@ Deno.serve(async (req) => {
       }
       const r = await rpc<Record<string, unknown>>("payout_result", { p_ref: ref, p_status: String(d.status ?? "pending"), p_transfer_code: (d.transfer_code as string) ?? null });
       return json({ ok: true, status: r.status });
+    }
+
+    if (action === "partner_auto_payout") {
+      const id = String(body.withdrawal_id ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Bad withdrawal" }, 400);
+      const w = await partnerWithdrawalRow(id);
+      if (!w || w.partner_id !== user.id) return json({ error: "Withdrawal not found" }, 404);
+      if (w.status !== "pending") return json({ ok: true, status: w.status });
+      return await sendPartnerTransfer(id, user.id, true);
+    }
+
+    if (action === "partner_payout_check" || action === "partner_payout_send" || action === "partner_payout_verify") {
+      const isAdmin = (await asUser(user.token).rpc("am_money_admin")).data === true;
+      if (!isAdmin) return json({ error: "Only admins with 2-step login can process partner payouts." }, 403);
+      const id = String(body.withdrawal_id ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Bad withdrawal" }, 400);
+      const w = await partnerWithdrawalRow(id);
+      if (!w) return json({ error: "Withdrawal not found" }, 404);
+      if (action === "partner_payout_check") {
+        const name = await resolveAccount(String(w.account_number), String(w.bank_code));
+        if (!name) return json({ error: "Paystack could not verify this bank account." }, 404);
+        return json({ ok: true, verified_name: name });
+      }
+      if (action === "partner_payout_verify") {
+        if (!w.payout_ref) return json({ error: "No Paystack transfer has been sent yet." }, 409);
+        return json(await verifyPartnerPayout(String(w.payout_ref)));
+      }
+      return await sendPartnerTransfer(id, user.id, false);
     }
 
     if (action === "cancel") {
