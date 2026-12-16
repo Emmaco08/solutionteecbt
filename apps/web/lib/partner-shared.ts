@@ -66,6 +66,8 @@ export const PAYOUT_MODE_LABEL: Record<PayoutMode, { title: string; detail: stri
   },
 };
 
+import type { PartnerCms } from "./partner-cms";
+
 export type PartnerPublicConfig = {
   enabled: boolean;
   require_approval: boolean;
@@ -93,6 +95,7 @@ export type PartnerPublicConfig = {
   };
   sample_plan_kobo: number;
   examLogos: boolean;
+  cms: PartnerCms;
 };
 
 export type PartnerDashboardPayload = {

@@ -3,9 +3,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Calculator, CheckCircle, GraduationCap, Handshake, Wallet } from "@phosphor-icons/react/ssr";
 
+import { fillPartnerText } from "@/lib/partner-cms";
 import { partnerPath, type PartnerPublicConfig } from "@/lib/partner-shared";
 
-export function Portrait({ rate }: { rate?: number | null }) {
+export function Portrait({
+  rate,
+  studentsLabel = "Active students",
+  studentsCount = 100,
+  rewardsLabel = "Activation rewards",
+}: {
+  rate?: number | null;
+  studentsLabel?: string;
+  studentsCount?: number;
+  rewardsLabel?: string;
+}) {
   return (
     <div className="hub-portrait" aria-hidden="true">
       <div className="hub-sun" />
@@ -50,9 +61,9 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <GraduationCap size="1.7em" weight="fill" />
             </span>
             <div>
-              Active students
+              {studentsLabel}
               <strong>
-                <Count value={100} />
+                <Count value={studentsCount} />
               </strong>
             </div>
           </div>
@@ -61,9 +72,9 @@ export function Portrait({ rate }: { rate?: number | null }) {
               <Wallet size="1.65em" weight="fill" />
             </span>
             <div>
-              Activation rewards
+              {rewardsLabel}
               <strong>
-                <Count value={rate * 100} money />
+                <Count value={rate * studentsCount} money />
               </strong>
             </div>
             <svg viewBox="0 0 64 34" width="4em" fill="none">
@@ -85,64 +96,77 @@ export function Portrait({ rate }: { rate?: number | null }) {
 
 export function PartnerHero({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; isSubdomain: boolean }) {
   const rate = cfg.enabled && cfg.show_rates_public ? cfg.per_student_kobo : null;
+  const h = cfg.cms.hero;
+  const subtitleText = fillPartnerText(rate != null ? h.subtitle : h.subtitleHiddenRates, cfg);
+  const secondaryHref = cfg.cms.sections.calculator
+    ? "#calculator"
+    : cfg.cms.sections.payouts
+      ? "#payouts"
+      : cfg.cms.sections.how
+        ? "#how-it-works"
+        : null;
+
   return (
     <HeroMotion>
       <div className="hub-wrap hub-hero">
         <div className="hub-copy">
-          <div className="hub-tag">
-            <Handshake size={20} weight="duotone" /> SolutionTee Partner Programme
-          </div>
+          {h.badge.trim() ? (
+            <div className="hub-tag">
+              <Handshake size={20} weight="duotone" /> {fillPartnerText(h.badge, cfg)}
+            </div>
+          ) : null}
           <h1>
-            <span>Help students prepare better for exams.</span>
-            <span className="text-[var(--hub-blue)]">
-              Earn{" "}
-              <span className="relative inline-block">
-                rewards
-                <svg className="hub-underline" viewBox="0 0 310 22" fill="none" aria-hidden="true">
-                  <path
-                    d="M4 17Q129 -8 304 12Q175 4 42 19"
-                    stroke="#f2b233"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>{" "}
-              as they learn.
-            </span>
-          </h1>
-          <p className="max-w-[520px] text-muted-foreground">
-            Give your students JAMB, WAEC and NECO CBT practice they can take anywhere.{" "}
-            {rate != null ? (
-              <>
-                Earn <strong className="text-foreground">₦{Math.round(rate / 100).toLocaleString("en-NG")}</strong> for
-                every active student who qualifies with your code — plus extra commissions when they upgrade to Premium.
-              </>
-            ) : (
-              "Earn activation rewards for every active student you bring, plus additional commissions when they purchase Premium."
+            <span>{fillPartnerText(h.headline, cfg)}</span>
+            {(h.highlightBefore || h.highlightWord || h.highlightAfter) && (
+              <span className="text-[var(--hub-blue)]">
+                {h.highlightBefore ? `${fillPartnerText(h.highlightBefore, cfg)} ` : ""}
+                {h.highlightWord ? (
+                  <span className="relative inline-block">
+                    {fillPartnerText(h.highlightWord, cfg)}
+                    <svg className="hub-underline" viewBox="0 0 310 22" fill="none" aria-hidden="true">
+                      <path
+                        d="M4 17Q129 -8 304 12Q175 4 42 19"
+                        stroke="#f2b233"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                ) : null}
+                {h.highlightAfter ? ` ${fillPartnerText(h.highlightAfter, cfg)}` : ""}
+              </span>
             )}
-          </p>
+          </h1>
+          <p className="max-w-[520px] text-muted-foreground">{subtitleText}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Link className="hub-btn hub-large" href={partnerPath(cfg.enabled ? "/signup" : "/login", isSubdomain)}>
-              {cfg.enabled ? "Become a partner" : "Partner login"} <ArrowRight size={20} weight="bold" />
+              {cfg.enabled ? h.primaryCta : cfg.cms.nav.loginLabel} <ArrowRight size={20} weight="bold" />
             </Link>
-            <a className="hub-btn hub-large hub-outline" href="#calculator">
-              <Calculator size={20} weight="duotone" />
-              {rate ? "Estimate earnings" : "View rewards"}
-            </a>
+            {secondaryHref && (
+              <a className="hub-btn hub-large hub-outline" href={secondaryHref}>
+                <Calculator size={20} weight="duotone" />
+                {rate ? h.secondaryCta : h.secondaryCtaHiddenRates}
+              </a>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
             {cfg.enabled
-              ? ["Free to join", "Direct bank payouts"].map((item) => (
+              ? h.checks.map((item) => (
                   <span className="flex items-center gap-1.5" key={item}>
                     <CheckCircle className="text-success" size={18} weight="fill" />
-                    {item}
+                    {fillPartnerText(item, cfg)}
                   </span>
                 ))
-              : "Partner registration is currently paused."}
+              : h.pausedNotice}
           </div>
         </div>
-        <Portrait rate={rate} />
+        <Portrait
+          rate={rate}
+          studentsLabel={h.portraitStudentsLabel}
+          studentsCount={h.portraitStudentsCount}
+          rewardsLabel={h.portraitRewardsLabel}
+        />
       </div>
     </HeroMotion>
   );

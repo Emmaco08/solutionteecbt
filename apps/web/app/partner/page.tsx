@@ -7,6 +7,7 @@ import { PartnerNav } from "./_components/nav";
 import { PartnerHero } from "./_components/hero";
 import { EarningsCalculator } from "./_components/calculator";
 import {
+  AnnouncementBar,
   BonusPerks,
   FinalCta,
   HowItWorks,
@@ -27,23 +28,25 @@ export default function PartnerLandingPage() {
 
 async function PartnerLandingContent() {
   const [cfg, isSub] = await Promise.all([partnerPublicConfig(), isPartnerSubdomain()]);
+  const show = cfg.cms.sections;
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
-      <PartnerNav enabled={cfg.enabled} isSubdomain={isSub} />
+      <AnnouncementBar cfg={cfg} />
+      <PartnerNav enabled={cfg.enabled} isSubdomain={isSub} cms={cfg.cms} />
       <main>
-        <PartnerHero cfg={cfg} isSubdomain={isSub} />
-        <TrustStrip cfg={cfg} />
-        <HowItWorks cfg={cfg} />
-        <HowPayoutsWork cfg={cfg} />
-        <EarningsCalculator cfg={cfg} isSubdomain={isSub} />
-        <BonusPerks cfg={cfg} />
-        <WhoCanJoin />
-        <StudentBenefits />
-        <SharingTools />
-        <PartnerFaq cfg={cfg} />
-        {cfg.enabled && <FinalCta isSubdomain={isSub} />}
+        {show.hero && <PartnerHero cfg={cfg} isSubdomain={isSub} />}
+        {show.trust && <TrustStrip cfg={cfg} />}
+        {show.how && <HowItWorks cfg={cfg} />}
+        {show.payouts && <HowPayoutsWork cfg={cfg} />}
+        {show.calculator && <EarningsCalculator cfg={cfg} isSubdomain={isSub} />}
+        {show.bonus && <BonusPerks cfg={cfg} />}
+        {show.whoCanJoin && <WhoCanJoin cfg={cfg} />}
+        {show.studentBenefits && <StudentBenefits cfg={cfg} />}
+        {show.sharingTools && <SharingTools cfg={cfg} />}
+        {show.faq && <PartnerFaq cfg={cfg} />}
+        {cfg.enabled && show.finalCta && <FinalCta cfg={cfg} isSubdomain={isSub} />}
       </main>
-      <PartnerFooter enabled={cfg.enabled} isSubdomain={isSub} />
+      <PartnerFooter enabled={cfg.enabled} isSubdomain={isSub} cfg={cfg} />
     </div>
   );
 }

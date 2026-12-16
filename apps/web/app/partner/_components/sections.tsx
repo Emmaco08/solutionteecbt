@@ -17,18 +17,49 @@ import {
   Desktop,
   Gift,
   GraduationCap,
+  Megaphone,
   Plus,
   ShareNetwork,
   UserPlus,
   UsersThree,
 } from "@phosphor-icons/react";
 import { naira } from "@/lib/money";
-import { partnerPath, QUALIFY_LABEL, type PartnerPublicConfig } from "@/lib/partner-shared";
+import { fillPartnerText } from "@/lib/partner-cms";
+import { partnerPath, type PartnerPublicConfig } from "@/lib/partner-shared";
 import { Brand } from "./brand";
 
 type Config = { cfg: PartnerPublicConfig };
 
+export function AnnouncementBar({ cfg }: Config) {
+  const a = cfg.cms.announcement;
+  if (!a.on || !a.text.trim()) return null;
+  const text = fillPartnerText(a.text, cfg);
+  const hasLink = Boolean(a.linkUrl);
+  const external = a.linkUrl.startsWith("https://");
+
+  return (
+    <div className="hub-announcement">
+      <div className="hub-wrap flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-2.5 text-center text-xs font-bold sm:text-sm">
+        <Megaphone size={16} weight="fill" className="shrink-0 text-[#ffd37b]" />
+        <span>{text}</span>
+        {hasLink && (
+          <a
+            href={a.linkUrl}
+            target={external ? "_blank" : undefined}
+            rel={external ? "noopener noreferrer" : undefined}
+            className="inline-flex items-center gap-1 text-[#ffd37b] underline underline-offset-2 hover:text-white"
+          >
+            {a.linkLabel.trim() || "Learn more"}
+            <ArrowRight size={14} weight="bold" />
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function TrustStrip({ cfg }: Config) {
+  const t = cfg.cms.trust;
   return (
     <section className="hub-trust border-y border-border bg-card">
       <div className="hub-wrap flex flex-col items-center justify-between gap-7 py-8 lg:flex-row lg:py-10">
@@ -49,15 +80,17 @@ export function TrustStrip({ cfg }: Config) {
           ))}
         </div>
         <div className="flex flex-1 justify-evenly text-center max-lg:w-full lg:ml-6 lg:border-l">
-          {[
-            [cfg.stats.questions, "Past questions"],
-            [cfg.stats.subjects, "Subjects"],
-            [cfg.stats.study_items, "Notes & videos"],
-          ].map(([n, label]) => (
+          {(
+            [
+              [cfg.stats.questions, t.questionsLabel, true],
+              [cfg.stats.subjects, t.subjectsLabel, false],
+              [cfg.stats.study_items, t.studyItemsLabel, true],
+            ] as const
+          ).map(([n, label, plus]) => (
             <div key={label}>
               <strong className="block text-xl tracking-tight sm:text-2xl">
                 <Count value={Number(n)} />
-                {label !== "Subjects" && "+"}
+                {plus && "+"}
               </strong>
               <span className="text-xs text-muted-foreground sm:text-sm">{label}</span>
             </div>
@@ -68,26 +101,15 @@ export function TrustStrip({ cfg }: Config) {
   );
 }
 
+const STEP_ICONS = [UserPlus, ShareNetwork, Bank] as const;
+
 export function HowItWorks({ cfg }: Config) {
-  const stages = [
-    {
-      title: "Get your own code",
-      body: cfg.require_approval
-        ? "Register for free with email or Google. We’ll reserve your code while your account is reviewed."
-        : "Register for free with email or Google. Your unique referral code will be waiting on your dashboard.",
-      icon: UserPlus,
-    },
-    {
-      title: "Invite your students",
-      body: "Share on WhatsApp or print a classroom flyer. Students enter your code when they sign up for SolutionTee CBT.",
-      icon: ShareNetwork,
-    },
-    {
-      title: "Get paid to your bank",
-      body: `${QUALIFY_LABEL[cfg.qualify_on].detail} Withdraw to a Nigerian bank account from ${naira(cfg.min_withdrawal_kobo)}.`,
-      icon: Bank,
-    },
-  ];
+  const h = cfg.cms.how;
+  const stages = h.steps.map((st, idx) => ({
+    title: fillPartnerText(st.title, cfg),
+    body: fillPartnerText(st.body, cfg),
+    icon: STEP_ICONS[idx]!,
+  }));
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 90%", "center 48%"] });
   const progress = useSpring(scrollYProgress, { stiffness: 85, damping: 22 });
@@ -95,9 +117,10 @@ export function HowItWorks({ cfg }: Config) {
   return (
     <section id="how-it-works" className="hub-wrap st-sec">
       <Reveal className="text-center">
-        <p className="hub-kicker">How it works</p>
+        {h.kicker && <p className="hub-kicker">{fillPartnerText(h.kicker, cfg)}</p>}
         <h2 className="hub-heading">
-          One code. <em>Three simple steps.</em>
+          {fillPartnerText(h.heading, cfg)}{" "}
+          {h.headingAccent && <em>{fillPartnerText(h.headingAccent, cfg)}</em>}
         </h2>
       </Reveal>
       <div ref={ref} className="hub-steps">
@@ -108,36 +131,36 @@ export function HowItWorks({ cfg }: Config) {
           </motion.span>
         </div>
         {stages.map(({ title, body, icon: Icon }, i) => (
-          <Reveal key={title} index={i} className="hub-step">
+          <Reveal key={`${i}-${title}`} index={i} className="hub-step">
             <div className="hub-model" aria-hidden>
               {i === 0 ? (
                 <div className="hub-pass">
                   <div className="flex items-center gap-1.5 font-bold">
                     <Image src="/brand/favicon.svg" width={24} height={24} alt="" /> SolutionTee
                   </div>
-                  <p className="mt-3 mb-1 text-[.85em] text-slate-500">Sample partner code</p>
-                  <strong className="block font-mono text-[1.65em] tracking-wide text-[#195bc7]">STAR-7K4M</strong>
+                  <p className="mt-3 mb-1 text-[.85em] text-slate-500">{h.sampleCodeLabel}</p>
+                  <strong className="block font-mono text-[1.65em] tracking-wide text-[#195bc7]">{h.sampleCode}</strong>
                   <span>
                     <CheckCircle weight="fill" />
                   </span>
                 </div>
               ) : i === 1 ? (
                 <div className="hub-chat">
-                  <div>How can I practise for JAMB?</div>
+                  <div>{h.chatQuestion}</div>
                   <div>
-                    Try SolutionTee CBT!
+                    {h.chatReplyLine1}
                     <br />
-                    Use my code <b>STAR-7K4M</b> <Checks weight="bold" />
+                    {h.chatReplyLine2} <b>{h.sampleCode}</b> <Checks weight="bold" />
                   </div>
                 </div>
               ) : (
                 <div className="hub-bank">
                   <div>
                     <Bank size="1.8em" weight="duotone" />
-                    <strong>Bank transfer</strong>
+                    <strong>{h.bankTitle}</strong>
                   </div>
                   <div>
-                    <CheckCircle size="1.5em" weight="fill" /> Payment received
+                    <CheckCircle size="1.5em" weight="fill" /> {h.bankBadge}
                   </div>
                 </div>
               )}
@@ -156,7 +179,10 @@ export function HowItWorks({ cfg }: Config) {
   );
 }
 
+const PRINCIPLE_ICONS = [GraduationCap, Crown, UsersThree] as const;
+
 export function HowPayoutsWork({ cfg }: Config) {
+  const p = cfg.cms.payouts;
   const rate = cfg.enabled && cfg.show_rates_public ? cfg.per_student_kobo : null;
   const bonus = cfg.premium_commission;
   const perUpgrade =
@@ -165,209 +191,168 @@ export function HowPayoutsWork({ cfg }: Config) {
         ? bonus.value
         : Math.round((cfg.sample_plan_kobo * bonus.value) / 100)
       : 0;
-  const activationTotal = rate ? rate * 100 : null;
-  const premiumTotal = perUpgrade > 0 ? perUpgrade * 20 : null;
-
-  const principles = [
-    {
-      num: "01",
-      icon: GraduationCap,
-      title: "Active student rewards",
-      lead: "Partners earn when they bring active students onto SolutionTee CBT.",
-      detail:
-        rate != null
-          ? `Earn ${naira(rate)} for each referred student who qualifies. ${QUALIFY_LABEL[cfg.qualify_on].detail}`
-          : QUALIFY_LABEL[cfg.qualify_on].detail,
-    },
-    {
-      num: "02",
-      icon: Crown,
-      title: "Additional Premium commissions",
-      lead: "Partners earn additional commissions when those students purchase Premium.",
-      detail:
-        bonus.enabled && bonus.value
-          ? `Receive ${bonus.mode === "fixed" ? naira(bonus.value) : `${bonus.value}%`} extra on ${
-              bonus.scope === "every_payment" ? "every Premium payment" : "the first Premium subscription"
-            } your referred students buy.`
-          : "Whenever a referred student upgrades to Premium, partners earn an extra commission on top of their activation reward.",
-    },
-    {
-      num: "03",
-      icon: UsersThree,
-      title: "Built for everyone who reaches students",
-      lead: "The programme welcomes teachers, schools, tutorial centres, CBT centres, educational creators and student leaders.",
-      detail: `Free to join with no sales targets. Withdraw straight to any Nigerian bank once you reach ${naira(cfg.min_withdrawal_kobo)}.`,
-    },
-  ];
+  const n1 = Math.max(1, Number(p.workedStep1Number.replace(/\D/g, "")) || 100);
+  const n2 = Math.max(1, Number(p.workedStep2Number.replace(/\D/g, "")) || 20);
+  const activationTotal = rate ? rate * n1 : null;
+  const premiumTotal = perUpgrade > 0 ? perUpgrade * n2 : null;
 
   return (
     <section id="payouts" className="hub-payouts st-sec">
       <div className="hub-wrap">
         <Reveal className="text-center">
-          <p className="hub-kicker">How payouts work</p>
+          {p.kicker && <p className="hub-kicker">{fillPartnerText(p.kicker, cfg)}</p>}
           <h2 className="hub-heading">
-            Two ways to earn, <em>built on three principles.</em>
+            {fillPartnerText(p.heading, cfg)}{" "}
+            {p.headingAccent && <em>{fillPartnerText(p.headingAccent, cfg)}</em>}
           </h2>
-          <p className="hub-lead mx-auto max-w-2xl">
-            Every active student you bring counts — and when students later upgrade to Premium, you earn again.
-          </p>
+          {p.lead && <p className="hub-lead mx-auto max-w-2xl">{fillPartnerText(p.lead, cfg)}</p>}
         </Reveal>
 
         <div className="hub-principles">
-          {principles.map(({ num, icon: Icon, title, lead, detail }, i) => (
-            <Reveal key={num} index={i} className="hub-principle">
-              <div className="flex items-center justify-between gap-3">
-                <span className="hub-principle-icon">
-                  <Icon size={24} weight="duotone" />
-                </span>
-                <span className="font-mono text-xs font-bold tracking-widest text-muted-foreground">{num}</span>
-              </div>
-              <h3>{title}</h3>
-              <p className="hub-principle-lead">{lead}</p>
-              <p className="hub-principle-detail">{detail}</p>
-            </Reveal>
-          ))}
+          {p.principles.map((item, i) => {
+            const Icon = PRINCIPLE_ICONS[i]!;
+            return (
+              <Reveal key={`${i}-${item.title}`} index={i} className="hub-principle">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="hub-principle-icon">
+                    <Icon size={24} weight="duotone" />
+                  </span>
+                  <span className="font-mono text-xs font-bold tracking-widest text-muted-foreground">0{i + 1}</span>
+                </div>
+                <h3>{fillPartnerText(item.title, cfg)}</h3>
+                <p className="hub-principle-lead">{fillPartnerText(item.lead, cfg)}</p>
+                <p className="hub-principle-detail">{fillPartnerText(item.detail, cfg)}</p>
+              </Reveal>
+            );
+          })}
         </div>
 
-        <Reveal index={1} className="hub-worked">
-          <div className="hub-worked-story">
-            <span className="hub-worked-badge">Real-world payout example</span>
-            <h3>Suppose a teacher refers 100 students.</h3>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Here is exactly how both payout streams work together for one class or tutorial group:
-            </p>
-            <ol className="hub-worked-steps">
-              <li>
-                <b>100</b>
-                <div>
-                  <strong>All 100 register and complete their first CBT.</strong>
-                  <span>Every student enters the teacher’s code at sign-up and completes their first practice test.</span>
-                </div>
-              </li>
-              <li>
-                <b>20</b>
-                <div>
-                  <strong>20 subsequently purchase a Premium subscription.</strong>
-                  <span>Those 20 students later decide to unlock full Premium access on SolutionTee CBT.</span>
-                </div>
-              </li>
-            </ol>
-          </div>
-
-          <div className="hub-worked-math">
-            <p className="text-xs font-bold tracking-[0.12em] text-[#ffd37b] uppercase">What the teacher earns</p>
-            <div className="hub-worked-lines">
-              <div className="hub-worked-row">
-                <div>
-                  <strong>Activation reward for all 100 students</strong>
-                  <span>The teacher earns the activation reward for all 100 active students.</span>
-                </div>
-                <strong className="hub-worked-num tabular-nums">
-                  {activationTotal != null ? naira(activationTotal) : "100× reward"}
-                </strong>
-              </div>
-              <div className="hub-worked-row">
-                <div>
-                  <strong>Premium commission for the 20 paying students</strong>
-                  <span>The teacher also earns a Premium commission for the 20 paying students.</span>
-                </div>
-                <strong className="hub-worked-num text-[#74efbe] tabular-nums">
-                  {premiumTotal != null ? `+${naira(premiumTotal)}` : "+20× bonus"}
-                </strong>
-              </div>
+        {p.workedShow && (
+          <Reveal index={1} className="hub-worked">
+            <div className="hub-worked-story">
+              {p.workedBadge && <span className="hub-worked-badge">{fillPartnerText(p.workedBadge, cfg)}</span>}
+              <h3>{fillPartnerText(p.workedTitle, cfg)}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {fillPartnerText(p.workedIntro, cfg)}
+              </p>
+              <ol className="hub-worked-steps">
+                <li>
+                  <b>{p.workedStep1Number}</b>
+                  <div>
+                    <strong>{fillPartnerText(p.workedStep1Title, cfg)}</strong>
+                    <span>{fillPartnerText(p.workedStep1Body, cfg)}</span>
+                  </div>
+                </li>
+                <li>
+                  <b>{p.workedStep2Number}</b>
+                  <div>
+                    <strong>{fillPartnerText(p.workedStep2Title, cfg)}</strong>
+                    <span>{fillPartnerText(p.workedStep2Body, cfg)}</span>
+                  </div>
+                </li>
+              </ol>
             </div>
 
-            <div className="hub-worked-total">
-              <div>
-                <span>Combined payout</span>
-                {activationTotal != null && (
-                  <small className="block text-xs text-blue-100/80">
-                    {premiumTotal != null
-                      ? `100 × ${naira(rate!)} + 20 × ${naira(perUpgrade)}`
-                      : `100 × ${naira(rate!)} activation reward + 20 Premium commissions`}
-                  </small>
-                )}
+            <div className="hub-worked-math">
+              <p className="text-xs font-bold tracking-[0.12em] text-[#ffd37b] uppercase">
+                {fillPartnerText(p.workedMathHeading, cfg)}
+              </p>
+              <div className="hub-worked-lines">
+                <div className="hub-worked-row">
+                  <div>
+                    <strong>{fillPartnerText(p.workedLine1Title, cfg)}</strong>
+                    <span>{fillPartnerText(p.workedLine1Body, cfg)}</span>
+                  </div>
+                  <strong className="hub-worked-num tabular-nums">
+                    {activationTotal != null ? naira(activationTotal) : `${p.workedStep1Number}× reward`}
+                  </strong>
+                </div>
+                <div className="hub-worked-row">
+                  <div>
+                    <strong>{fillPartnerText(p.workedLine2Title, cfg)}</strong>
+                    <span>{fillPartnerText(p.workedLine2Body, cfg)}</span>
+                  </div>
+                  <strong className="hub-worked-num text-[#74efbe] tabular-nums">
+                    {premiumTotal != null ? `+${naira(premiumTotal)}` : `+${p.workedStep2Number}× bonus`}
+                  </strong>
+                </div>
               </div>
-              <strong className="tabular-nums">
-                {activationTotal != null
-                  ? premiumTotal != null
-                    ? naira(activationTotal + premiumTotal)
-                    : `${naira(activationTotal)} + bonus`
-                  : "Both streams paid"}
-              </strong>
-            </div>
 
-            <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-blue-100/85">
-              <Bank size={17} className="mt-0.5 shrink-0 text-[#ffd37b]" />
-              Withdraw straight to any Nigerian bank account from {naira(cfg.min_withdrawal_kobo)} (up to{" "}
-              {naira(cfg.max_daily_withdrawal_kobo)}/day).
-            </p>
-          </div>
-        </Reveal>
+              <div className="hub-worked-total">
+                <div>
+                  <span>{fillPartnerText(p.workedTotalLabel, cfg)}</span>
+                  {activationTotal != null && (
+                    <small className="block text-xs text-blue-100/80">
+                      {premiumTotal != null
+                        ? `${n1} × ${naira(rate!)} + ${n2} × ${naira(perUpgrade)}`
+                        : `${n1} × ${naira(rate!)} activation reward + ${n2} Premium commissions`}
+                    </small>
+                  )}
+                </div>
+                <strong className="tabular-nums">
+                  {activationTotal != null
+                    ? premiumTotal != null
+                      ? naira(activationTotal + premiumTotal)
+                      : `${naira(activationTotal)} + bonus`
+                    : "Both streams paid"}
+                </strong>
+              </div>
+
+              <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-blue-100/85">
+                <Bank size={17} className="mt-0.5 shrink-0 text-[#ffd37b]" />
+                {fillPartnerText(p.workedFooterNote, cfg)}
+              </p>
+            </div>
+          </Reveal>
+        )}
       </div>
     </section>
   );
 }
 
-const audiences = [
-  {
-    title: "Teachers & schools",
-    icon: ChalkboardTeacher,
-    body: "Give your class a way to practise between lessons.",
-    tip: "Print your code on your next revision sheet. Ask students to take a timed mock and bring one tricky question to class.",
-  },
-  {
-    title: "Tutorial & CBT centres",
-    icon: Desktop,
-    body: "Keep helping candidates long after registration day.",
-    tip: "Put your flyer at the registration desk. If your school or centre uses shared computers, ask us about Trusted Centre mode.",
-  },
-  {
-    title: "Educational creators & student leaders",
-    icon: UsersThree,
-    body: "Turn your study group into a practice community.",
-    tip: "Post a weekly past question. Add your code to the answer so classmates and followers can practise more questions on their own.",
-  },
-];
-export function WhoCanJoin() {
+const AUDIENCE_ICONS = [ChalkboardTeacher, Desktop, UsersThree] as const;
+
+export function WhoCanJoin({ cfg }: Config) {
   const [selected, setSelected] = useState<number | null>(null);
+  const w = cfg.cms.whoCanJoin;
   return (
     <section id="who-can-join" className="hub-wrap st-sec">
       <Reveal className="hub-intro">
         <div>
-          <p className="hub-kicker">Who can join</p>
+          {w.kicker && <p className="hub-kicker">{fillPartnerText(w.kicker, cfg)}</p>}
           <h2 className="hub-heading">
-            Who already turns to you
-            <br className="hidden sm:block" /> <em>for study advice?</em>
+            {fillPartnerText(w.heading, cfg)}
+            <br className="hidden sm:block" />{" "}
+            {w.headingAccent && <em>{fillPartnerText(w.headingAccent, cfg)}</em>}
           </h2>
         </div>
-        <p>
-          The programme welcomes teachers, schools, tutorial centres, CBT centres, educational creators and student
-          leaders. Choose a group for a sharing idea.
-        </p>
+        <p>{fillPartnerText(w.lead, cfg)}</p>
       </Reveal>
       <div className="hub-people">
-        {audiences.map(({ title, body, tip, icon: Icon }, i) => (
-          <Reveal key={title} index={i}>
-            <button
-              className="hub-person"
-              aria-expanded={selected === i}
-              onClick={() => setSelected(selected === i ? null : i)}
-            >
-              <span className="hub-person-img" style={{ backgroundPosition: `${i * 50}% top` }} />
-              <span className="hub-person-icon">
-                <Icon size={24} weight="duotone" />
-              </span>
-              <span className="hub-person-body">
-                <strong>{title}</strong>
-                <span>{selected === i ? tip : body}</span>
-                <b>
-                  {selected === i ? "Close tip" : "See sharing tip"} <ArrowUpRight weight="bold" />
-                </b>
-              </span>
-            </button>
-          </Reveal>
-        ))}
+        {w.cards.map(({ title, body, tip }, i) => {
+          const Icon = AUDIENCE_ICONS[i]!;
+          return (
+            <Reveal key={`${i}-${title}`} index={i}>
+              <button
+                className="hub-person"
+                aria-expanded={selected === i}
+                onClick={() => setSelected(selected === i ? null : i)}
+              >
+                <span className="hub-person-img" style={{ backgroundPosition: `${i * 50}% top` }} />
+                <span className="hub-person-icon">
+                  <Icon size={24} weight="duotone" />
+                </span>
+                <span className="hub-person-body">
+                  <strong>{fillPartnerText(title, cfg)}</strong>
+                  <span>{fillPartnerText(selected === i ? tip : body, cfg)}</span>
+                  <b>
+                    {selected === i ? w.closeTipLabel : w.openTipLabel} <ArrowUpRight weight="bold" />
+                  </b>
+                </span>
+              </button>
+            </Reveal>
+          );
+        })}
       </div>
     </section>
   );
@@ -375,24 +360,14 @@ export function WhoCanJoin() {
 
 export function BonusPerks({ cfg }: Config) {
   const { premium_commission: bonus, student_discount: discount } = cfg;
+  const b = cfg.cms.bonus;
   if (!cfg.enabled || !((bonus.enabled && bonus.value) || (discount.enabled && discount.pct))) return null;
   return (
     <section className="bg-gold-soft text-on-gold-soft">
       <Reveal className="hub-wrap flex flex-col items-start gap-5 py-8 sm:flex-row sm:items-center">
         <Gift className="shrink-0" size={36} weight="duotone" />
-        {bonus.enabled && !!bonus.value && (
-          <p>
-            Earn <b>{bonus.mode === "fixed" ? naira(bonus.value) : `${bonus.value}%`} extra</b> on{" "}
-            {bonus.scope === "every_payment" ? "each Premium payment" : "the first Premium purchase"} by a referred
-            student.
-          </p>
-        )}
-        {discount.enabled && !!discount.pct && (
-          <p>
-            Your students get <b>{discount.pct}% off</b> {discount.scope === "every_payment" ? "every" : "their first"}{" "}
-            Premium payment through Paystack.
-          </p>
-        )}
+        {bonus.enabled && !!bonus.value && <p className="font-semibold">{fillPartnerText(b.premiumText, cfg)}</p>}
+        {discount.enabled && !!discount.pct && <p className="font-semibold">{fillPartnerText(b.discountText, cfg)}</p>}
       </Reveal>
     </section>
   );
@@ -400,53 +375,24 @@ export function BonusPerks({ cfg }: Config) {
 
 export function PartnerFaq({ cfg }: Config) {
   const [active, setActive] = useState<number | null>(0);
-  const items = [
-    [
-      "Do my students need to buy Premium?",
-      "No. You earn the activation reward as soon as each student qualifies — even if they practise for free. If any of those students later purchase Premium, you also earn an additional Premium commission on top.",
-    ],
-    [
-      "How do I know who has qualified?",
-      "Open Students in your dashboard. Each referral shows a status, the date they joined and what you earned. Pending students still have a step to complete.",
-    ],
-    [
-      "Does it cost anything to join?",
-      "No. Creating a partner account, getting a code and sharing it with students are all free.",
-    ],
-    [
-      "When does a student qualify?",
-      QUALIFY_LABEL[cfg.qualify_on].detail + " You can check each referral’s status on your dashboard.",
-    ],
-    [
-      "Can students use shared school computers?",
-      "If your school or CBT centre uses shared devices, contact support@mail.solutiontee.com to ask about Trusted Centre mode. Otherwise, each student should use their own phone.",
-    ],
-    [
-      "How do I withdraw my earnings?",
-      `Once you have ${naira(cfg.min_withdrawal_kobo)}, select Withdraw on your dashboard. Verify your Nigerian bank account and choose an amount up to your daily limit of ${naira(cfg.max_daily_withdrawal_kobo)}.`,
-    ],
-    [
-      "Where can students use my code?",
-      "Students can enter your code during sign-up on the SolutionTee CBT app for Android or Windows.",
-    ],
-  ];
+  const f = cfg.cms.faq;
   return (
     <section id="faq" className="hub-wrap st-sec hub-faq">
       <Reveal>
-        <p className="hub-kicker">FAQ</p>
+        {f.kicker && <p className="hub-kicker">{fillPartnerText(f.kicker, cfg)}</p>}
         <h2 className="hub-heading">
-          Questions before
-          <br /> <em>you join?</em>
+          {fillPartnerText(f.heading, cfg)}
+          <br /> {f.headingAccent && <em>{fillPartnerText(f.headingAccent, cfg)}</em>}
         </h2>
-        <p className="hub-lead">Can’t find your answer here?</p>
-        <a className="hub-btn hub-outline mt-4" href="mailto:support@mail.solutiontee.com">
+        <p className="hub-lead">{fillPartnerText(f.lead, cfg)}</p>
+        <a className="hub-btn hub-outline mt-4" href={`mailto:${f.contactEmail}`}>
           <EnvelopeSimple size={20} />
-          Ask our team
+          {fillPartnerText(f.contactLabel, cfg)}
         </a>
       </Reveal>
       <div className="grid min-w-0 gap-3">
-        {items.map(([q, a], i) => (
-          <Reveal key={q} className="hub-answer" index={i % 3}>
+        {f.items.map((item, i) => (
+          <Reveal key={`${i}-${item.q}`} className="hub-answer" index={i % 3}>
             <h3>
               <button
                 aria-expanded={i === active}
@@ -454,7 +400,7 @@ export function PartnerFaq({ cfg }: Config) {
                 onClick={() => setActive(active === i ? null : i)}
                 className="flex w-full items-center justify-between gap-4 py-5 text-left font-bold"
               >
-                {q}
+                {fillPartnerText(item.q, cfg)}
                 <Plus
                   size={20}
                   weight="bold"
@@ -468,7 +414,7 @@ export function PartnerFaq({ cfg }: Config) {
               className={`grid transition-[grid-template-rows,opacity] duration-300 ${i === active ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0"}`}
             >
               <div className="overflow-hidden">
-                <p className="pb-6 text-[15px] leading-relaxed text-muted-foreground">{a}</p>
+                <p className="pb-6 text-[15px] leading-relaxed text-muted-foreground">{fillPartnerText(item.a, cfg)}</p>
               </div>
             </div>
           </Reveal>
@@ -478,37 +424,51 @@ export function PartnerFaq({ cfg }: Config) {
   );
 }
 
-export function FinalCta({ isSubdomain }: { isSubdomain: boolean }) {
+export function FinalCta({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; isSubdomain: boolean }) {
+  const c = cfg.cms.finalCta;
   return (
     <Reveal className="hub-wrap hub-final mb-16 text-center text-white">
-      <h2 className="hub-heading mx-auto max-w-3xl">Think of one student taking an exam this year.</h2>
-      <p className="my-6 text-blue-100">Start with them. Get your free code and send your first invitation today.</p>
+      <h2 className="hub-heading mx-auto max-w-3xl">{fillPartnerText(c.heading, cfg)}</h2>
+      <p className="my-6 text-blue-100">{fillPartnerText(c.body, cfg)}</p>
       <Link className="hub-btn hub-large hub-gold" href={partnerPath("/signup", isSubdomain)}>
-        Become a partner <ArrowRight weight="bold" size={20} />
+        {fillPartnerText(c.buttonLabel, cfg)} <ArrowRight weight="bold" size={20} />
       </Link>
     </Reveal>
   );
 }
 
-export function PartnerFooter({ isSubdomain, enabled }: { isSubdomain: boolean; enabled: boolean }) {
+export function PartnerFooter({
+  isSubdomain,
+  enabled,
+  cfg,
+}: {
+  isSubdomain: boolean;
+  enabled: boolean;
+  cfg: PartnerPublicConfig;
+}) {
+  const ft = cfg.cms.footer;
+  const nav = cfg.cms.nav;
   return (
     <footer className="border-t bg-surface-alt">
       <div className="hub-wrap py-10">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <Brand isSubdomain={isSubdomain} />
           <div className="flex flex-wrap gap-5 text-sm font-bold [&_a:hover]:underline">
-            <a href="https://cbt.solutiontee.com">SolutionTee CBT</a>
-            <Link href={partnerPath("/login", isSubdomain)}>Log in</Link>
-            {enabled && <Link href={partnerPath("/signup", isSubdomain)}>Become a partner</Link>}
+            <a href="https://cbt.solutiontee.com">{ft.cbtLabel}</a>
+            <Link href={partnerPath("/login", isSubdomain)}>{nav.loginLabel}</Link>
+            {enabled && <Link href={partnerPath("/signup", isSubdomain)}>{nav.signupLabel}</Link>}
             <a href="https://cbt.solutiontee.com/privacy">Privacy</a>
             <a href="https://cbt.solutiontee.com/terms">Terms</a>
           </div>
         </div>
         <p className="mt-8 border-t pt-6 text-xs leading-6 text-muted-foreground">
-          SolutionTee CBT is an independent exam-practice platform and is not affiliated with or endorsed by JAMB, WAEC
-          or NECO.
-          <br />
-          SOLUTIONTEE EDUTECH AND ICT SERVICES (RC 9123561), Lagos, Nigeria.
+          {fillPartnerText(ft.disclaimer, cfg)}
+          {ft.companyLine ? (
+            <>
+              <br />
+              {fillPartnerText(ft.companyLine, cfg)}
+            </>
+          ) : null}
         </p>
       </div>
     </footer>

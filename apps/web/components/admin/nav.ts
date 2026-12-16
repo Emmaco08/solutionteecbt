@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
       { href: "/admin/tabs", label: "Tabs manager", icon: "Layout", roles: ADMINS },
       { href: "/admin/ai", label: "AI tutor", icon: "Sparkle", roles: ADMINS },
       { href: "/admin/website", label: "Website", icon: "Storefront", roles: ADMINS },
+      { href: "/admin/partners/cms", label: "Partner Hub CMS", icon: "Layout", roles: ADMINS },
       { href: "/admin/settings", label: "Flags & settings", icon: "ToggleRight", roles: ADMINS },
     ],
   },

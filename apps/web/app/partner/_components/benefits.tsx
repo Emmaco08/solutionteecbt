@@ -12,69 +12,72 @@ import {
   WhatsappLogo,
   X,
 } from "@phosphor-icons/react";
+import { fillPartnerText } from "@/lib/partner-cms";
+import type { PartnerPublicConfig } from "@/lib/partner-shared";
 import { Reveal } from "./effects";
 
-const options = ["₦2,000", "₦2,125", "₦2,250", "₦2,350"];
-export function StudentBenefits() {
+const BENEFIT_ICONS = [Clock, Lightbulb, PlayCircle, CheckCircle, CheckCircle, CheckCircle] as const;
+
+export function StudentBenefits({ cfg }: { cfg: PartnerPublicConfig }) {
   const [answer, setAnswer] = useState<number | null>(null);
+  const b = cfg.cms.studentBenefits;
   return (
     <section id="practice" className="hub-practice st-sec">
       <div className="hub-wrap hub-split">
         <Reveal>
-          <p className="hub-kicker">For your students</p>
+          {b.kicker && <p className="hub-kicker">{fillPartnerText(b.kicker, cfg)}</p>}
           <h2 className="hub-heading">
-            A wrong answer can be a <em>lesson that sticks.</em>
+            {fillPartnerText(b.heading, cfg)}{" "}
+            {b.headingAccent && <em>{fillPartnerText(b.headingAccent, cfg)}</em>}
           </h2>
-          <p className="hub-lead">
-            Share more than a download link. Give your students a way to find the gaps in their knowledge before exam
-            day.
-          </p>
+          <p className="hub-lead">{fillPartnerText(b.lead, cfg)}</p>
           <ul className="my-7 grid gap-4">
-            {(
-              [
-                [Clock, "Build speed with timed mock exams"],
-                [Lightbulb, "Learn why an answer is right with an AI tutor"],
-                [PlayCircle, "Revise tricky topics with notes and videos"],
-              ] as const
-            ).map(([Icon, label]) => (
-              <li key={String(label)} className="flex items-center gap-3 font-bold text-[15px]">
-                <Icon size={24} weight="duotone" className="shrink-0 text-[var(--hub-blue)]" />
-                {String(label)}
-              </li>
-            ))}
+            {b.bullets.map((label, idx) => {
+              const Icon = BENEFIT_ICONS[idx % BENEFIT_ICONS.length]!;
+              return (
+                <li key={`${idx}-${label}`} className="flex items-center gap-3 font-bold text-[15px]">
+                  <Icon size={24} weight="duotone" className="shrink-0 text-[var(--hub-blue)]" />
+                  {fillPartnerText(label, cfg)}
+                </li>
+              );
+            })}
           </ul>
           <a
             href="https://cbt.solutiontee.com"
             className="inline-flex items-center gap-2 font-bold text-[var(--hub-blue)] hover:underline"
           >
-            Explore SolutionTee CBT <ArrowUpRight weight="bold" />
+            {fillPartnerText(b.linkLabel, cfg)} <ArrowUpRight weight="bold" />
           </a>
         </Reveal>
         <Reveal index={1} className="hub-quiz hub-panel">
           <div className="flex items-center gap-3 text-sm font-bold">
             <Image width={32} height={32} src="/brand/favicon.svg" alt="" />
-            Try a sample question
+            {fillPartnerText(b.quizTitle, cfg)}
           </div>
-          <p className="my-5 text-lg leading-relaxed font-bold">
-            A book costs ₦2,500. A student gets a 15% discount. How much do they pay?
-          </p>
+          <p className="my-5 text-lg leading-relaxed font-bold">{fillPartnerText(b.quizQuestion, cfg)}</p>
           <div className="grid gap-2">
-            {options.map((option, i) => (
-              <button key={i} onClick={() => setAnswer(i)} aria-pressed={answer === i} data-correct={i === 1}>
+            {b.quizOptions.map((option, i) => (
+              <button
+                key={i}
+                onClick={() => setAnswer(i)}
+                aria-pressed={answer === i}
+                data-correct={i === b.quizCorrectIndex}
+              >
                 <b>{String.fromCharCode(65 + i)}</b>
                 {option}
-                {answer === i && (i === 1 ? <Check size={18} weight="bold" /> : <X size={18} weight="bold" />)}
+                {answer === i &&
+                  (i === b.quizCorrectIndex ? <Check size={18} weight="bold" /> : <X size={18} weight="bold" />)}
               </button>
             ))}
           </div>
           <div aria-live="polite" className="mt-4 text-sm text-muted-foreground">
             {answer === null ? (
-              "Select an answer to get feedback."
+              fillPartnerText(b.quizPrompt, cfg)
             ) : (
               <p key={answer} className="hub-enter">
-                {answer === 1
-                  ? "Correct! 15% of ₦2,500 is ₦375. Subtract ₦375 to get ₦2,125."
-                  : "Try again. Find 10% and 5% of the price, add them together, then subtract that discount."}
+                {answer === b.quizCorrectIndex
+                  ? fillPartnerText(b.quizCorrectFeedback, cfg)
+                  : fillPartnerText(b.quizWrongFeedback, cfg)}
               </p>
             )}
           </div>
@@ -84,7 +87,8 @@ export function StudentBenefits() {
   );
 }
 
-export function SharingTools() {
+export function SharingTools({ cfg }: { cfg: PartnerPublicConfig }) {
+  const s = cfg.cms.sharingTools;
   return (
     <section className="hub-wrap st-sec hub-split">
       <Reveal className="hub-posters">
@@ -94,37 +98,31 @@ export function SharingTools() {
             SolutionTee CBT
           </div>
           <strong>
-            Past questions.
+            {fillPartnerText(s.posterLine1, cfg)}
             <br />
-            <span>Real exam prep.</span>
+            <span>{fillPartnerText(s.posterLine2, cfg)}</span>
           </strong>
           <Image alt="" src="/cbt-student.webp" width={570} height={570} unoptimized />
         </div>
         <span>
-          <WhatsappLogo weight="fill" size={26} /> Share on WhatsApp
+          <WhatsappLogo weight="fill" size={26} /> {fillPartnerText(s.chip1, cfg)}
         </span>
         <span>
-          <Printer weight="duotone" size={23} /> Print a flyer
+          <Printer weight="duotone" size={23} /> {fillPartnerText(s.chip2, cfg)}
         </span>
       </Reveal>
       <Reveal index={1}>
-        <p className="hub-kicker">Your partner toolkit</p>
+        {s.kicker && <p className="hub-kicker">{fillPartnerText(s.kicker, cfg)}</p>}
         <h2 className="hub-heading">
-          Your next post is <em>already designed.</em>
+          {fillPartnerText(s.heading, cfg)}{" "}
+          {s.headingAccent && <em>{fillPartnerText(s.headingAccent, cfg)}</em>}
         </h2>
-        <p className="hub-lead">
-          Pick a flyer, add it to your Status or print it for your noticeboard. Your referral code goes on the artwork
-          automatically.
-        </p>
+        <p className="hub-lead">{fillPartnerText(s.lead, cfg)}</p>
         <ul className="mt-6 grid gap-4 font-bold text-[15px]">
-          {[
-            "Portrait flyers for print and social feeds",
-            "Full-screen stories for WhatsApp Status",
-            "A ready-to-send invite with the app link",
-          ].map((item) => (
-            <li key={item} className="flex items-center gap-3">
+          {s.bullets.map((item, idx) => (
+            <li key={`${idx}-${item}`} className="flex items-center gap-3">
               <CheckCircle size={21} className="shrink-0 text-success" weight="fill" />
-              {item}
+              {fillPartnerText(item, cfg)}
             </li>
           ))}
         </ul>

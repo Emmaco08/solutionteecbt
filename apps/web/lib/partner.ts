@@ -5,6 +5,7 @@ import { createClient as createPlainClient } from "@supabase/supabase-js";
 import type { Database } from "@solutiontee/shared/database";
 import { env } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { mergePartnerCms } from "./partner-cms";
 import type { PartnerDashboardPayload, PartnerPublicConfig } from "./partner-shared";
 
 const FALLBACK_PUBLIC: PartnerPublicConfig = {
@@ -21,6 +22,7 @@ const FALLBACK_PUBLIC: PartnerPublicConfig = {
   stats: { questions: 33000, subjects: 18, study_items: 360 },
   sample_plan_kobo: 200000,
   examLogos: true,
+  cms: mergePartnerCms(null),
 };
 
 /** Cached public configuration for partnerhub.solutiontee.com landing page (refreshed on Admin save). */
@@ -33,19 +35,23 @@ export async function partnerPublicConfig(): Promise<PartnerPublicConfig> {
     const sb = createPlainClient<Database>(env.supabaseUrl, env.supabasePublishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const [{ data }, logos] = await Promise.all([
+    const [{ data }, cmsPublic, extraSettings] = await Promise.all([
       sb.rpc("partner_public_config"),
+      sb.from("app_settings").select("value").eq("key", "partner_cms").maybeSingle(),
       env.supabaseSecretKey
-        ? createPlainClient<Database>(env.supabaseUrl, env.supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false } })
+        ? createPlainClient<Database>(env.supabaseUrl, env.supabaseSecretKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          })
             .from("app_settings")
-            .select("value")
-            .eq("key", "exam_logos")
-            .maybeSingle()
+            .select("key, value")
+            .in("key", ["exam_logos", "partner_cms"])
         : Promise.resolve({ data: null }),
     ]);
     if (!data || typeof data !== "object") return FALLBACK_PUBLIC;
     const raw = data as unknown as Partial<PartnerPublicConfig>;
-    const examLogosVal = (logos.data?.value as { on?: boolean } | null)?.on;
+    const byKey = Object.fromEntries((extraSettings.data ?? []).map((r) => [r.key, r.value]));
+    const examLogosVal = (byKey.exam_logos as { on?: boolean } | undefined)?.on;
+    const cmsRaw = byKey.partner_cms ?? cmsPublic.data?.value ?? null;
     return {
       ...FALLBACK_PUBLIC,
       ...raw,
@@ -53,6 +59,7 @@ export async function partnerPublicConfig(): Promise<PartnerPublicConfig> {
       premium_commission: { ...FALLBACK_PUBLIC.premium_commission, ...(raw.premium_commission ?? {}) },
       student_discount: { ...FALLBACK_PUBLIC.student_discount, ...(raw.student_discount ?? {}) },
       examLogos: examLogosVal !== false,
+      cms: mergePartnerCms(cmsRaw),
     };
   } catch {
     return FALLBACK_PUBLIC;

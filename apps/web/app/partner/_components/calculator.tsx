@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Count, Reveal } from "./effects";
 import { ArrowRight, Bank, Wallet, CheckCircle } from "@phosphor-icons/react";
 import { naira } from "@/lib/money";
+import { fillPartnerText } from "@/lib/partner-cms";
 import { partnerPath, QUALIFY_LABEL, type PartnerPublicConfig } from "@/lib/partner-shared";
 
 export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicConfig; isSubdomain: boolean }) {
   const [students, setStudents] = useState(100);
   const [pct, setPct] = useState(20);
+  const c = cfg.cms.calculator;
   const rate = cfg.show_rates_public ? cfg.per_student_kobo : null;
   const bonus = cfg.premium_commission;
   const upgrades = Math.round((students * pct) / 100);
@@ -24,7 +26,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
   const threshold = cfg.min_withdrawal_kobo;
   const action = (
     <Link href={partnerPath(cfg.enabled ? "/signup" : "/login", isSubdomain)} className="hub-btn hub-gold mt-6">
-      {cfg.enabled ? "Get my referral code" : "Partner login"}
+      {cfg.enabled ? fillPartnerText(c.ctaLabel, cfg) : cfg.cms.nav.loginLabel}
       <ArrowRight size={18} weight="bold" />
     </Link>
   );
@@ -32,12 +34,8 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
     return (
       <section id="calculator" className="hub-wrap st-sec">
         <div className="hub-banner rounded-3xl p-9 text-white">
-          <h2 className="hub-heading">{cfg.enabled ? "Your partner rewards" : "Registration is paused"}</h2>
-          <p className="mt-4">
-            {cfg.enabled
-              ? "See current rates and track active students in your partner dashboard."
-              : "Existing partners can still log in to check their accounts."}
-          </p>
+          <h2 className="hub-heading">{fillPartnerText(cfg.enabled ? c.hiddenTitle : c.pausedTitle, cfg)}</h2>
+          <p className="mt-4">{fillPartnerText(cfg.enabled ? c.hiddenText : c.pausedText, cfg)}</p>
           {action}
         </div>
       </section>
@@ -47,20 +45,18 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
     <section id="calculator" className="hub-calculator st-sec">
       <div className="hub-wrap">
         <Reveal className="text-center">
-          <p className="hub-kicker">Earnings calculator</p>
+          {c.kicker && <p className="hub-kicker">{fillPartnerText(c.kicker, cfg)}</p>}
           <h2 className="hub-heading">
-            What could your <em>class earn you?</em>
+            {fillPartnerText(c.heading, cfg)}{" "}
+            {c.headingAccent && <em>{fillPartnerText(c.headingAccent, cfg)}</em>}
           </h2>
-          <p className="hub-lead mx-auto max-w-2xl">
-            Start with one class or count your whole centre. Adjust the numbers to estimate your activation rewards and
-            Premium commissions.
-          </p>
+          <p className="hub-lead mx-auto max-w-2xl">{fillPartnerText(c.lead, cfg)}</p>
         </Reveal>
         <Reveal index={1} className="hub-estimator">
           <div className="hub-controls">
             <div className="flex items-center justify-between gap-4">
               <label className="text-lg font-bold" htmlFor="students-range">
-                Active students
+                {fillPartnerText(c.studentsLabel, cfg)}
               </label>
               <span className="rounded-xl bg-info-soft px-4 py-2 text-xl font-bold text-on-info-soft tabular-nums">
                 {students.toLocaleString("en-NG")}
@@ -82,7 +78,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
               <span>1,000</span>
             </div>
             <div className="hub-pocket" aria-hidden="true">
-              Estimated earnings{" "}
+              {fillPartnerText(c.resultLabel, cfg)}{" "}
               <strong>
                 <Count money value={total} />
               </strong>
@@ -102,7 +98,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
             {perUpgrade > 0 && (
               <div className="mt-6 border-t pt-5">
                 <label className="flex justify-between gap-3 text-sm font-bold" htmlFor="premium-range">
-                  Students who purchase Premium{" "}
+                  {fillPartnerText(c.premiumLabel, cfg)}{" "}
                   <span>
                     {pct}% ({upgrades})
                   </span>
@@ -126,7 +122,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
               </div>
             )}
             <div className="mt-6 border-t pt-5">
-              <p className="text-base font-bold">{naira(rate)} activation reward per active student</p>
+              <p className="text-base font-bold">{fillPartnerText(c.rateHeading, cfg)}</p>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {QUALIFY_LABEL[cfg.qualify_on].detail}
               </p>
@@ -134,7 +130,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
           </div>
           <div className="hub-result">
             <p className="mb-2 flex items-center gap-2 font-bold">
-              <Wallet size={22} weight="duotone" /> Estimated earnings
+              <Wallet size={22} weight="duotone" /> {fillPartnerText(c.resultLabel, cfg)}
             </p>
             <output>
               <Count value={total} money />
@@ -170,7 +166,7 @@ export function EarningsCalculator({ cfg, isSubdomain }: { cfg: PartnerPublicCon
             </div>
             <p className="flex items-start gap-2 text-sm leading-relaxed">
               <Bank className="shrink-0" size={20} />
-              Withdraw from {naira(cfg.min_withdrawal_kobo)}, up to {naira(cfg.max_daily_withdrawal_kobo)} per day.
+              {fillPartnerText(c.withdrawNote, cfg)}
             </p>
             {action}
           </div>

@@ -2,6 +2,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -11,6 +12,7 @@ import {
   Coins,
   Eye,
   Handshake,
+  Layout,
   MagnifyingGlass,
   SealCheck,
   SlidersHorizontal,
@@ -319,15 +321,24 @@ export function AdminPartnersUI({ data }: { data: AdminPartnerOverview }) {
         title="Partnering Hub"
         description="Review partner accounts, manage payouts and set referral rewards."
         actions={
-          <a
-            href="https://partnerhub.solutiontee.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-bold hover:bg-muted"
-          >
-            View partner site
-            <ArrowSquareOut size={16} weight="bold" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/partners/cms"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:opacity-95"
+            >
+              <Layout size={16} weight="bold" />
+              Landing Page CMS
+            </Link>
+            <a
+              href="https://partnerhub.solutiontee.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-bold hover:bg-muted"
+            >
+              View partner site
+              <ArrowSquareOut size={16} weight="bold" />
+            </a>
+          </div>
         }
       />
 

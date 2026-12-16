@@ -14,19 +14,20 @@ import {
   UsersThree,
   X,
 } from "@phosphor-icons/react";
+import { PARTNER_CMS_DEFAULTS, type PartnerCms } from "@/lib/partner-cms";
 import { partnerPath } from "@/lib/partner-shared";
 import { Brand } from "./brand";
 import { ThemeToggle } from "./theme";
 
-const links = [
-  ["#how-it-works", "How it works", Path],
-  ["#payouts", "Payouts & earnings", Calculator],
-  ["#who-can-join", "Who can join", UsersThree],
-  ["#practice", "Student benefits", GraduationCap],
-  ["#faq", "FAQ", Question],
-] as const;
-
-export function PartnerNav({ isSubdomain, enabled }: { isSubdomain: boolean; enabled: boolean }) {
+export function PartnerNav({
+  isSubdomain,
+  enabled,
+  cms = PARTNER_CMS_DEFAULTS,
+}: {
+  isSubdomain: boolean;
+  enabled: boolean;
+  cms?: PartnerCms;
+}) {
   const [open, setOpen] = useState(false);
   const { scrollYProgress } = useScroll();
   useEffect(() => {
@@ -44,10 +45,22 @@ export function PartnerNav({ isSubdomain, enabled }: { isSubdomain: boolean; ena
       else root.dataset.scrollBehavior = previous;
     };
   }, []);
+
+  const show = cms.sections;
+  const payoutsHref = show.payouts ? "#payouts" : show.calculator ? "#calculator" : null;
+  const rawLinks: Array<readonly [string, string, typeof Path] | null> = [
+    show.how ? ["#how-it-works", cms.nav.howLabel, Path] : null,
+    payoutsHref ? [payoutsHref, cms.nav.payoutsLabel, Calculator] : null,
+    show.whoCanJoin ? ["#who-can-join", cms.nav.whoLabel, UsersThree] : null,
+    show.studentBenefits ? ["#practice", cms.nav.benefitsLabel, GraduationCap] : null,
+    show.faq ? ["#faq", cms.nav.faqLabel, Question] : null,
+  ];
+  const links = rawLinks.filter((x): x is readonly [string, string, typeof Path] => x !== null);
+
   const login = partnerPath("/login", isSubdomain);
   const cta = enabled && (
     <Link href={partnerPath("/signup", isSubdomain)} className="hub-btn" onClick={() => setOpen(false)}>
-      Become a partner <ArrowRight weight="bold" size={17} />
+      {cms.nav.signupLabel} <ArrowRight weight="bold" size={17} />
     </Link>
   );
   return (
@@ -64,7 +77,7 @@ export function PartnerNav({ isSubdomain, enabled }: { isSubdomain: boolean; ena
         <div className="flex items-center gap-1 min-[1200px]:gap-5">
           <ThemeToggle />
           <Link href={login} className="hidden px-1 py-3 font-bold hover:underline sm:block">
-            Log in
+            {cms.nav.loginLabel}
           </Link>
           <div className="hidden min-[1200px]:block">{cta}</div>
           <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -104,7 +117,7 @@ export function PartnerNav({ isSubdomain, enabled }: { isSubdomain: boolean; ena
                 <div className="mt-auto grid gap-3 border-t pt-6">
                   {cta}
                   <Link className="hub-btn hub-outline" onClick={() => setOpen(false)} href={login}>
-                    Log in
+                    {cms.nav.loginLabel}
                   </Link>
                 </div>
               </Dialog.Popup>

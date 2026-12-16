@@ -2184,3 +2184,18 @@ the text size. A badges screen was added to the laptop screenshot check (test_sh
   2. **Referred Student Discount:** Automatic % discount in `private.price` for referred students paying for Premium on
      Paystack (first purchase or every renewal), combined safely with promo codes (higher discount wins, never stacked).
 
+
+## D-188 — Partner Hub Landing Page CMS (16 Dec 2026)
+- Owner requested a full CMS inside `admin.solutiontee.com` to edit every piece of text on `partnerhub.solutiontee.com`
+  and toggle each landing-page section on or off.
+- Follows the exact `site_cms` pattern (D-122): stored in `public.app_settings` under key `partner_cms` (`is_public = true`,
+  writes restricted by existing `admins edit` RLS + `requireStaff(["super_admin", "admin"])`), sanitized via
+  `apps/web/lib/partner-cms.ts` (`mergePartnerCms` + `fillPartnerText` live tokens like `{rate}`, `{minWithdrawal}`,
+  `{maxDailyWithdrawal}`, `{qualifyDetail}`, `{premiumRate}`, `{discountPct}`), and refreshed immediately on Save via
+  `updateTag("partner-hub")`.
+- Accessible at `admin.solutiontee.com/admin/partners/cms` (linked from **App control → Partner Hub CMS** and from the
+  **Landing Page CMS** button inside **Money → Partnering Hub**). Controls an optional top announcement bar, all 11
+  landing-page sections (with automatic navbar link hiding for disabled sections), the interactive sample CBT question,
+  the 3 payout principles + 100-student worked example, FAQ ordering/editing, and footer disclaimer.
+
+
