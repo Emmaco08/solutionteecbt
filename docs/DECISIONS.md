@@ -2198,4 +2198,17 @@ the text size. A badges screen was added to the laptop screenshot check (test_sh
   landing-page sections (with automatic navbar link hiding for disabled sections), the interactive sample CBT question,
   the 3 payout principles + 100-student worked example, FAQ ordering/editing, and footer disclaimer.
 
+## D-189 — AdMob Reward Unlock Fix, JAMB Topic Reclassification, Play Store Website Switch & Mobile/Windows Fixes (28 Dec 2026)
+- **AdMob rewarded unlock (`admob-ssv` v8 + `20261228105800_admob_reward_unlock_fix.sql` + `ads.dart` + `content_offer.dart` + `xp_screens.dart`):**
+  - Fixed `admob-ssv` ECDSA P-256 verification to URL-decode the signed query string (`decodeURIComponent`) before verifying against Google's public keys (with raw fallback, safe base64url padding, `503` on key fetch failure so Google retries, and non-empty `transaction_id` fallback).
+  - Upgraded `public.ad_reward_status` so SSV always wins if it arrives, and when live AdMob SSV hasn't arrived after a 3.5s head start (and `>= 8s` since `created_at` with 10s per-user cooldown plus all server cap/`watch_block` checks), grants via `sdk` so both already-installed Play Store builds and updated builds unlock reliably.
+  - Hardened `watchForReward` against the AdMob `onAdDismissedFullScreenContent` / `onUserEarnedReward` platform-channel race condition (600ms grace wait), added 25s load timeout and `try/catch` guards, surfaced clear progress and error toasts, and restricted `ContentOffer.canWatch` to Android (hiding Android-only AdMob buttons on Windows desktop).
+- **JAMB question topic sorting (`20261228112000_jamb_syllabus_topics.sql` + bulk reclassification + `tests_repo.dart`):**
+  - Added 7 missing official JAMB syllabus topics for Mathematics and Physics, retired duplicate Use of English topics, reclassified all published questions accurately by syllabus concept (keeping passage-linked questions grouped consistently under Cloze Test / Comprehension), re-synced English CBT sections, added a cache-refresh cutoff in `TestsRepo._serverPaper`, and preserved passage grouping in topic drills.
+- **Public website switched from Android APK to Google Play (`cbt.solutiontee.com`):**
+  - Replaced public `/download/apk` buttons and sideload instructions on `cbt.solutiontee.com` (hero, download section, footer, `/pay`) with `https://play.google.com/store/apps/details?id=com.solutiontee.cbt`, redirected `/download/apk` on public hosts to Google Play, retired default direct-APK channel on `/api/app/latest` (keeping Windows, Play, AAB, and staff channels intact), and kept Windows download untouched.
+- **Mobile & Windows bug fixes:**
+  - Fixed `VideoPlayerController` native resource leak & disposed-controller tracking in `StudyPlayer` (`LiveVideos.forget`), guarded narrow/short Windows resize `clamp` crashes in `DesktopFrame` and floating CBT `Calculator`, fixed CBT timer leak on early exit and frozen timer on failed submit, fixed stale/deep-linked subject selection in `TestSetupScreen`, clamped `CustomExamScreen` counts and `Slider.divisions`, and fixed the date-sensitive `offline_files_test.dart` test.
+
+
 

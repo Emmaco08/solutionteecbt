@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,5 +212,23 @@ void main() {
     final premiumOnly = ContentOffer({'mode': 'premium', 'kind': 'note', 'ads_on': true, 'rewarded_left': 2});
     expect(premiumOnly.canWatch || premiumOnly.canPay, isFalse);
     expect(ContentOffer({'mode': 'ads', 'kind': 'note', 'ads_on': true, 'rewarded_left': 0}).canWatch, isFalse, reason: 'no videos left today');
+  });
+
+  test('Windows desktop never offers Android-only AdMob rewarded unlocks', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final watchYear = ContentOffer({'mode': 'default', 'ads': 3, 'minutes': 120, 'ads_on': true, 'rewarded_left': 5, 'premium': false});
+    expect(watchYear.canWatch, isFalse);
+  });
+
+  test('AdReward carries failure reason separately from counted and granted states', () {
+    const failed = AdReward(error: 'No ad is ready right now.');
+    expect(failed.granted, isFalse);
+    expect(failed.counted, isFalse);
+    expect(failed.error, 'No ad is ready right now.');
+    const counted = AdReward(counted: true, count: 1, need: 3);
+    expect(counted.granted, isFalse);
+    expect(counted.counted, isTrue);
+    expect(counted.error, isNull);
   });
 }

@@ -102,16 +102,24 @@ void main() {
   testWidgets('Downloads lists saved videos and PDFs with their size', (t) async {
     final db = AppDb(NativeDatabase.memory());
     addTearDown(db.close);
+    final recent = DateTime.now();
+    SavedFile recentFile({String id = 'v1', String file = '360', String title = 'Quadratic equations', int bytes = 54 * 1024 * 1024}) => SavedFile(
+      id: id,
+      file: file,
+      kind: file == 'pdf' ? 'doc' : 'video_solution',
+      title: title,
+      bytes: bytes,
+      savedAt: recent,
+      checkedAt: recent,
+      free: false,
+    );
     await t.pumpWidget(
       ProviderScope(
         overrides: [
           dbProvider.overrideWithValue(db),
           examsProvider.overrideWith((_) async => const <Map<String, dynamic>>[]),
           offlineFilesProvider.overrideWith(
-            () => _Fixed({
-              'v1': _file(),
-              'd1': SavedFile.fromJson({..._file(file: 'pdf').toJson(), 'id': 'd1', 'title': 'JAMB Brochure', 'bytes': 820 * 1024}),
-            }),
+            () => _Fixed({'v1': recentFile(), 'd1': recentFile(id: 'd1', file: 'pdf', title: 'JAMB Brochure', bytes: 820 * 1024)}),
           ),
         ],
         child: MaterialApp(theme: buildTheme(Brightness.light), home: const DownloadsScreen()),

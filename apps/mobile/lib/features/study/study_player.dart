@@ -66,14 +66,22 @@ class StudyPlayer extends ChangeNotifier {
           ? VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false))
           : VideoPlayerController.networkUrl(Uri.parse(await repo.fileUrl(itemId, q)), videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false));
       LiveVideos.track(c);
-      await c.initialize().timeout(const Duration(seconds: 40));
+      try {
+        await c.initialize().timeout(const Duration(seconds: 40));
+      } catch (_) {
+        LiveVideos.forget(c);
+        unawaited(c.dispose().catchError((_) {}));
+        rethrow;
+      }
       if (disposed) {
+        LiveVideos.forget(c);
         await c.dispose();
         return;
       }
       if (keep != null && keep > Duration.zero && keep < c.value.duration - const Duration(seconds: 3)) await c.seekTo(keep);
       await c.setPlaybackSpeed(speed);
       old?.removeListener(_watch);
+      LiveVideos.forget(old);
       ctl = c;
       quality = q;
       loading = false;
@@ -83,6 +91,7 @@ class StudyPlayer extends ChangeNotifier {
       await old?.dispose();
       if (playAfter) await c.play();
     } catch (e) {
+      if (disposed) return;
       loading = false;
       error = e is ApiError ? e.message : 'The video could not load. Check your internet and tap to retry.';
       notifyListeners();

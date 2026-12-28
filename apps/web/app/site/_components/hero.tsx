@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
-import { ArrowRight, CheckCircle, DownloadSimple, Fire, GooglePlayLogo, Sparkle, TrendUp, WindowsLogo } from "@phosphor-icons/react";
+import { ArrowRight, CheckCircle, Fire, GooglePlayLogo, Sparkle, TrendUp, WindowsLogo } from "@phosphor-icons/react";
 import { ease, useDesktopMotion } from "./motion";
 import { PHONE_RATIO, Phone3D, fitPhone, useScreen } from "./phone";
 import { CbtScreen, ResultScreen } from "./screens";
+
+const DEFAULT_PLAY_URL = "https://play.google.com/store/apps/details?id=com.solutiontee.cbt";
 
 function Chip({ children, className, delay = 0 }: { children: React.ReactNode; className: string; delay?: number }) {
   const still = useReducedMotion();
@@ -42,6 +44,7 @@ export function Hero({ badge, title, highlight, subtitle, playUrl }: { badge: st
   // Admin → Website: plain words, then the gold highlighted words.
   const plain = title.split(/\s+/).filter(Boolean);
   const words = [...plain, ...highlight.split(/\s+/).filter(Boolean)];
+  const playHref = playUrl || DEFAULT_PLAY_URL;
   const btn = "inline-flex h-[52px] items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl px-5 text-[15px] font-bold transition-[transform,background-color] duration-200 hover:-translate-y-0.5 sm:h-14 sm:text-base";
   return (
     <section ref={ref} className="relative flex items-center overflow-hidden bg-[#06132B] pb-16 pt-24 text-white sm:pt-28 lg:min-h-[100svh] lg:pb-12 lg:pt-20">
@@ -68,19 +71,13 @@ export function Hero({ badge, title, highlight, subtitle, playUrl }: { badge: st
           </motion.p>
           <motion.div initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.6, ease }}
             className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <a href="/download/apk" className={`${btn} group relative overflow-hidden bg-[#F2B233] text-[#0B1F44] shadow-[0_14px_30px_-12px_rgba(242,178,51,.7)]`}>
+            <a href={playHref} target="_blank" rel="noopener noreferrer" className={`${btn} group relative overflow-hidden bg-[#F2B233] text-[#0B1F44] shadow-[0_14px_30px_-12px_rgba(242,178,51,.7)]`}>
               <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 to-transparent transition-transform duration-700 group-hover:translate-x-full" aria-hidden />
-              <DownloadSimple size={22} weight="bold" /> Download for Android
+              <GooglePlayLogo size={24} weight="fill" /> Get it on Google Play
             </a>
             <a href="/download/windows" className={`${btn} border border-white/20 bg-white/10 text-white hover:bg-white/15`}>
               <WindowsLogo size={22} weight="fill" /> Download for Windows
             </a>
-            {/* Google Play only once the admin has added the Play Store link (owner, 16 Nov 2026) */}
-            {playUrl ? (
-              <a href={playUrl} className={`${btn} bg-white text-[#0B1F44]`}>
-                <GooglePlayLogo size={24} weight="fill" /> Get it on Google Play
-              </a>
-            ) : null}
           </motion.div>
           <motion.p initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.85 }} className="mt-5 text-sm text-[#8FA2C4]">
             Already have the app? <Link href="/pay" className="inline-flex items-center gap-1 font-bold text-white underline-offset-4 hover:underline">Get Premium with card, transfer, USSD or OPay <ArrowRight size={14} weight="bold" /></Link>

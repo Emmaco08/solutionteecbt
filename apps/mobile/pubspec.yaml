@@ -2,7 +2,7 @@ name: solutiontee_cbt
 description: "SolutionTee CBT: JAMB, WAEC and NECO practice. Learn. Think. Solve."
 publish_to: 'none'
 
-version: 0.3.0+1
+version: 0.3.1+1
 
 environment:
   sdk: ^3.13.7

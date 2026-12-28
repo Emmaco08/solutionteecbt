@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,7 +76,9 @@ class ContentOffer {
       : mode == 'default' && itemKind == 'note'
       ? 'note'
       : null;
-  bool get canWatch => !premium && adsOn && rewardKind != null && j['watch_ok'] != false;
+
+  /// Rewarded AdMob videos only run on Android (not Windows or web).
+  bool get canWatch => !kIsWeb && defaultTargetPlatform == TargetPlatform.android && !premium && adsOn && rewardKind != null && j['watch_ok'] != false;
 
   /// Why watching is not offered now: 'unlock_cap' (today's limit reached) or 'not_allowed' (the admin keeps it Premium).
   String? get watchBlock => j['watch_block'] as String?;
@@ -139,7 +142,14 @@ class _OfferSheetState extends ConsumerState<_OfferSheet> {
       _busy = false;
       if (r.counted) _count = r.count;
     });
-    if (r.granted) _opened('${widget.title} is open ${_time(o.rewardKind == 'note' ? 24 * 60 : o.minutes)}.');
+    if (r.granted) {
+      _opened('${widget.title} is open ${_time(o.rewardKind == 'note' ? 24 * 60 : o.minutes)}.');
+    } else if (r.counted) {
+      final left = (_need - r.count).clamp(1, _need);
+      toast(context, '${r.count} of $_need videos watched. Watch $left more to open ${widget.title}.', icon: PhosphorIcons.playCircle(PhosphorIconsStyle.fill));
+    } else if (r.error != null) {
+      toast(context, r.error!, icon: PhosphorIcons.warningCircle(PhosphorIconsStyle.fill));
+    }
   }
 
   PaystackProvider get _pay => ref.read(paymentProvider(true)) as PaystackProvider;

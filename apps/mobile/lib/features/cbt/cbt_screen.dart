@@ -173,6 +173,7 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
       for (final s in subjects) {
         _subjectNames[(s['id'] as num).toInt()] = s['name'] as String;
       }
+      if (!mounted) return;
       final cfg = jsonDecode(a.configJson);
       _mock = cfg is Map && cfg['mock'] != null ? Map<String, dynamic>.from(cfg) : null;
       _clock = _mock != null
@@ -197,17 +198,22 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
           above: 72,
         );
       }
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        if (_clock.expired && !_submitting) {
-          _submit(auto: true);
-        } else {
-          setState(() {});
-        }
-      });
+      _startTick();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  void _startTick() {
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_clock.expired && !_submitting) {
+        _submit(auto: true);
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -395,6 +401,8 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
         if (last != null) throw last;
       } catch (_) {
         if (!mounted) return;
+        _clock.start();
+        _startTick();
         setState(() => _submitting = false);
         toast(context, 'Could not submit. Check your internet and try again.', icon: PhosphorIcons.warningCircle(PhosphorIconsStyle.fill), above: 72);
         return;
@@ -407,6 +415,8 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
     } catch (_) {
       // Answers are already saved on the phone; let the student try again.
       if (!mounted) return;
+      _clock.start();
+      _startTick();
       setState(() => _submitting = false);
       toast(context, 'Could not submit. Please try again.', icon: PhosphorIcons.warningCircle(PhosphorIconsStyle.fill), above: 72);
       return;

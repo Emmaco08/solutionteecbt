@@ -314,9 +314,18 @@ class _TestSetupScreenState extends ConsumerState<TestSetupScreen> {
     final available = {for (final r in examLinks) r['subject_id']};
     final jambCodes = ((profile?['jamb_subjects'] as List?) ?? const []).cast<String>();
     // JAMB: the student's own subjects (English first); WAEC/NECO: every subject of that exam.
-    var subs = subjects.where((s) => available.contains(s['id'])).toList();
+    final allSubs = subjects.where((s) => available.contains(s['id'])).toList();
+    var subs = allSubs;
     if (_jamb && jambCodes.length == 4) {
-      subs = subs.where((s) => jambCodes.contains(s['code'])).toList()..sort((a, b) => a['code'] == 'eng' ? -1 : (b['code'] == 'eng' ? 1 : 0));
+      subs = allSubs.where((s) => jambCodes.contains(s['code'])).toList()..sort((a, b) => a['code'] == 'eng' ? -1 : (b['code'] == 'eng' ? 1 : 0));
+      if (_mode != TestMode.full && widget.subjectId != null && !subs.any((s) => s['id'] == widget.subjectId)) {
+        final extra = allSubs.where((s) => s['id'] == widget.subjectId).firstOrNull;
+        if (extra != null) subs = [...subs, extra];
+      }
+    }
+    if (_subjectId != null && !subs.any((s) => s['id'] == _subjectId)) {
+      _subjectId = null;
+      _topics.clear();
     }
     _subjectId ??= subs.length > 1 && _jamb ? (subs[1]['id'] as num).toInt() : (subs.isEmpty ? null : (subs.first['id'] as num).toInt());
     int countFor(int sid) => ((examLinks.where((r) => r['subject_id'] == sid).firstOrNull?['question_count'] as num?) ?? 40).toInt();

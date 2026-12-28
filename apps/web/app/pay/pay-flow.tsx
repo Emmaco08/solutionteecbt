@@ -415,7 +415,7 @@ export function PayFlow() {
                   </div>
                   {err ? <Alert>{err}</Alert> : null}
                   <PrimaryButton busy={busy} disabled={!email}>Send my code <ArrowRight size={16} weight="bold" /></PrimaryButton>
-                  <p className="mt-5 text-center text-sm text-muted-foreground">No account yet? <a href="/download/apk" className="font-bold text-foreground underline-offset-4 hover:underline">Get the app</a> and sign up first.</p>
+                  <p className="mt-5 text-center text-sm text-muted-foreground">No account yet? <a href="https://play.google.com/store/apps/details?id=com.solutiontee.cbt" target="_blank" rel="noopener noreferrer" className="font-bold text-foreground underline-offset-4 hover:underline">Get the app on Google Play</a> and sign up first.</p>
                 </motion.form>
               ) : step === "code" ? (
                 <motion.form key="code" {...anim} onSubmit={(e) => verify(e)}>

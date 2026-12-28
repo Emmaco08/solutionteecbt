@@ -202,7 +202,7 @@ class _DesktopFrameState extends State<DesktopFrame> {
                         curve: Curves.easeOutCubic,
                         builder: (context, w, kid) => LayoutBuilder(
                           builder: (context, box) {
-                            final colW = w.clamp(320.0, box.maxWidth);
+                            final colW = box.maxWidth <= 320.0 ? box.maxWidth : w.clamp(320.0, box.maxWidth);
                             final mq = MediaQuery.of(context);
                             return Center(
                               child: SizedBox(

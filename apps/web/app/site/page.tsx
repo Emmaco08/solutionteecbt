@@ -62,7 +62,7 @@ export default async function SitePage() {
         {d.channel ? <ChannelBand url={d.channel.url} title={d.channel.title} text={d.channel.text} /> : null}
         {on.faq ? <Faq title={f(cms.faq.title)} items={cms.faq.items.map((x) => ({ q: f(x.q), a: f(x.a) }))} /> : null}
       </main>
-      <SiteFooter tagline={f(cms.footer.tagline)} channel={d.channel?.url} />
+      <SiteFooter tagline={f(cms.footer.tagline)} channel={d.channel?.url} playUrl={d.playUrl} />
     </div>
   );
 }

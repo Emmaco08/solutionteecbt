@@ -261,15 +261,17 @@ class TestsRepo {
     final ids = [for (final x in (res['ids'] as List? ?? const [])) '$x'];
     if (ids.isEmpty) return null;
 
-    // Download only what is not on the phone yet.
+    // Download missing questions, plus refresh stale cached rows saved before the 2026-12-28 JAMB topic re-sort
+    // (falling back to cached copies when offline so offline mode never breaks).
+    final topicRefreshCutoff = DateTime.utc(2026, 12, 28, 10);
     final cached = {for (final q in await _db.questionsByIds(ids)) q.id: q};
-    final missing = [
+    final toFetch = [
       for (final id in ids)
-        if (!cached.containsKey(id)) id,
+        if (!cached.containsKey(id) || cached[id]!.fetchedAt.toUtc().isBefore(topicRefreshCutoff)) id,
     ];
     try {
-      for (var i = 0; i < missing.length; i += 200) {
-        final rows = await rpcByIds(missing.sublist(i, min(i + 200, missing.length)));
+      for (var i = 0; i < toFetch.length; i += 200) {
+        final rows = await rpcByIds(toFetch.sublist(i, min(i + 200, toFetch.length)));
         final fresh = [for (final q in rows) _fromMap(q, r.examId, sid, (q['year'] as num?)?.toInt() ?? 0)];
         await _db.batch((b) {
           for (final q in fresh) {
@@ -302,9 +304,9 @@ class TestsRepo {
       }
     } on PostgrestException catch (e) {
       if (e.message == 'locked') throw ApiError('This year is part of Premium.', status: 402);
-      return null;
+      if (ids.any((id) => !cached.containsKey(id))) return null;
     } catch (_) {
-      return null;
+      if (ids.any((id) => !cached.containsKey(id))) return null;
     }
     final questions = [
       for (final id in ids)
@@ -393,7 +395,15 @@ class TestsRepo {
           chosen.shuffle(_rnd);
           pool = [];
           for (final y in chosen) {
-            pool.addAll((await paper(r.examId, sid, y)).where((q) => tps.isEmpty || tps.contains(q.topic)));
+            try {
+              pool.addAll((await paper(r.examId, sid, y)).where((q) => tps.isEmpty || tps.contains(q.topic)));
+            } on ApiError catch (e) {
+              if (e.status == 402 && chosen.length > 1) {
+                ref.invalidate(openYearsProvider);
+                continue;
+              }
+              rethrow;
+            }
             if (pool.length >= want * 3) break;
           }
           if (pool.length < want && r.fillOtherYears) {
@@ -402,7 +412,15 @@ class TestsRepo {
               for (final y in years)
                 if (!chosen.contains(y)) y,
             ]..shuffle(_rnd)) {
-              pool.addAll((await paper(r.examId, sid, y)).where((q) => tps.isEmpty || tps.contains(q.topic)));
+              try {
+                pool.addAll((await paper(r.examId, sid, y)).where((q) => tps.isEmpty || tps.contains(q.topic)));
+              } on ApiError catch (e) {
+                if (e.status == 402) {
+                  ref.invalidate(openYearsProvider);
+                  continue;
+                }
+                rethrow;
+              }
               if (pool.length >= want * 2) break;
             }
           }
@@ -410,11 +428,20 @@ class TestsRepo {
           pool = groupPassages(pool..shuffle(_rnd)).take(want).toList();
         case TestMode.topic:
           pool = [];
-          for (final y in r.year != null ? [r.year!] : years) {
-            pool.addAll((await paper(r.examId, sid, y)).where((q) => r.topics.contains(q.topic)));
+          final topicYears = r.year != null ? [r.year!] : years;
+          for (final y in topicYears) {
+            try {
+              pool.addAll((await paper(r.examId, sid, y)).where((q) => r.topics.contains(q.topic)));
+            } on ApiError catch (e) {
+              if (e.status == 402 && r.year == null && topicYears.length > 1) {
+                ref.invalidate(openYearsProvider);
+                continue;
+              }
+              rethrow;
+            }
             if (pool.length >= r.count * 2) break;
           }
-          pool = (pool..shuffle(_rnd)).take(r.count).toList();
+          pool = groupPassages(pool..shuffle(_rnd)).take(r.count).toList();
       }
       picked.addAll(pool);
     }

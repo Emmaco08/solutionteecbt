@@ -68,6 +68,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(target + request.nextUrl.search, "https://partnerhub.solutiontee.com"), 308);
     }
     if (p === "/download") return NextResponse.redirect(new URL("/#download", request.url));
+    if (p === "/download/apk") return NextResponse.redirect("https://play.google.com/store/apps/details?id=com.solutiontee.cbt");
     return NextResponse.next();
   }
   // admin.solutiontee.com is only for staff (D-125): student and parent pages move to cbt.solutiontee.com (old links keep working).
@@ -148,6 +149,7 @@ export const config = {
     "/",
     "/admin/:path*",
     "/download",
+    "/download/apk",
     "/download/aab",
     "/guardian/:path*",
     "/delete-account",

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, Books, CaretDown, Check, CloudArrowDown, Crown, DeviceMobile, DownloadSimple, Exam, GooglePlayLogo,
+  ArrowRight, Books, CaretDown, Check, CloudArrowDown, Crown, DeviceMobile, Exam, GooglePlayLogo,
   Lightbulb, ShieldCheck, Sparkle, WifiSlash, WindowsLogo,
 } from "@phosphor-icons/react";
 import { CountUp, Reveal, ease } from "./motion";
+
+const DEFAULT_PLAY_URL = "https://play.google.com/store/apps/details?id=com.solutiontee.cbt";
 
 /* ------------------------------------------------------------------ exam strip */
 const EXAMS = [
@@ -245,6 +247,7 @@ export function Pricing({ plans }: { plans: PricePlan[] }) {
 
 /* ------------------------------------------------------------------ download */
 export function Download({ playUrl, title, text }: { playUrl: string; title: string; text: string }) {
+  const playHref = playUrl || DEFAULT_PLAY_URL;
   return (
     <section id="download" className="scroll-mt-20 bg-background st-sec">
       <div className="st-wrap">
@@ -255,14 +258,10 @@ export function Download({ playUrl, title, text }: { playUrl: string; title: str
             <h2 className="relative st-h2 font-bold">{title}</h2>
             <p className="relative mx-auto mt-4 max-w-xl st-lead text-[#C9D5EA]">{text}</p>
             <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <a href="/download/apk" className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl bg-[#F2B233] px-6 font-bold text-[#0B1F44] transition-transform hover:-translate-y-0.5"><DownloadSimple size={22} weight="bold" /> Download for Android</a>
+              <a href={playHref} target="_blank" rel="noopener noreferrer" className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl bg-[#F2B233] px-6 font-bold text-[#0B1F44] transition-transform hover:-translate-y-0.5"><GooglePlayLogo size={24} weight="fill" /> Get it on Google Play</a>
               <a href="/download/windows" className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl border border-white/25 bg-white/10 px-6 font-bold text-white transition-transform hover:-translate-y-0.5 hover:bg-white/15"><WindowsLogo size={22} weight="fill" /> Download for Windows</a>
-              {/* Google Play only once the admin has added the Play Store link (owner, 16 Nov 2026) */}
-              {playUrl ? (
-                <a href={playUrl} className="inline-flex h-14 items-center justify-center gap-2.5 whitespace-nowrap rounded-2xl bg-white px-6 font-bold text-[#0B1F44] transition-transform hover:-translate-y-0.5"><GooglePlayLogo size={24} weight="fill" /> Get it on Google Play</a>
-              ) : null}
             </div>
-            <p className="relative mx-auto mt-5 max-w-2xl text-xs leading-5 text-[#8FA2C4]">Android: if your phone asks, allow “Install unknown apps” for your browser. Premium is paid with Paystack inside the app (card, transfer, USSD, OPay).</p>
+            <p className="relative mx-auto mt-5 max-w-2xl text-xs leading-5 text-[#8FA2C4]">Android: install safely from Google Play. You can pay for Premium with Google Play or on this website with card, bank transfer, USSD or OPay.</p>
             <p className="relative mx-auto mt-2 max-w-2xl text-xs leading-5 text-[#8FA2C4]">Windows app: for Windows 10 or 11 (64-bit), with the same account as your phone. Open the downloaded file to install. If Windows shows “Windows protected your PC”, click <b className="text-white/90">More info</b>, then <b className="text-white/90">Run anyway</b>.</p>
           </div>
         </Reveal>
@@ -305,7 +304,8 @@ export function Faq({ title, items }: { title: string; items: FaqItem[] }) {
 }
 
 /* ------------------------------------------------------------------ footer */
-export function SiteFooter({ tagline = "Learn. Think. Solve.", channel }: { tagline?: string; channel?: string }) {
+export function SiteFooter({ tagline = "Learn. Think. Solve.", channel, playUrl }: { tagline?: string; channel?: string; playUrl?: string }) {
+  const playHref = playUrl || DEFAULT_PLAY_URL;
   return (
     <footer className="bg-[#06132B] py-12 text-[#8FA2C4]">
       <div className="st-wrap flex flex-col gap-8 md:flex-row md:justify-between">
@@ -324,7 +324,7 @@ export function SiteFooter({ tagline = "Learn. Think. Solve.", channel }: { tagl
             <a href="#features" className="hover:text-white">Features</a>
             <a href="#pricing" className="hover:text-white">Pricing</a>
             <Link href="/pay" className="hover:text-white">Pay for Premium</Link>
-            <a href="/download/apk" className="hover:text-white">Download APK</a>
+            <a href={playHref} target="_blank" rel="noopener noreferrer" className="hover:text-white">Get it on Google Play</a>
             <a href="/download/windows" className="hover:text-white">Download for Windows</a>
           </div>
           <div className="flex flex-col gap-2">

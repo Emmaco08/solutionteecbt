@@ -54,8 +54,10 @@ abstract final class _DesktopCalc {
       builder: (ctx) {
         final size = MediaQuery.sizeOf(ctx);
         const w = 320.0, h = 470.0;
+        final maxX = size.width - w - 8 < 8 ? 8.0 : size.width - w - 8;
+        final maxY = size.height - h - 8 < 8 ? 8.0 : size.height - h - 8;
         if (_pos.dx < 0) _pos = Offset(size.width - w - 340, size.height - h - 96);
-        final pos = Offset(_pos.dx.clamp(8, size.width - w - 8), _pos.dy.clamp(8, size.height - h - 8));
+        final pos = Offset(_pos.dx.clamp(8.0, maxX), _pos.dy.clamp(8.0, maxY));
         return Positioned(
           left: pos.dx,
           top: pos.dy,

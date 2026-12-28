@@ -671,6 +671,8 @@ class _WatchForXpCardState extends ConsumerState<WatchForXpCard> {
                         toast(this.context, '+$xp XP added to your wallet.', icon: PhosphorIcons.coins(PhosphorIconsStyle.fill));
                       } else if (r.counted) {
                         toast(this.context, '${r.count} of ${r.need} videos watched.', icon: PhosphorIcons.playCircle(PhosphorIconsStyle.fill));
+                      } else if (r.error != null) {
+                        toast(this.context, r.error!, icon: PhosphorIcons.warningCircle(PhosphorIconsStyle.fill));
                       }
                     },
             ),

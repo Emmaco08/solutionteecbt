@@ -92,23 +92,33 @@ class _CustomExamScreenState extends ConsumerState<CustomExamScreen> {
       _seeded = true;
       for (final s in subs.where((s) => widget.examCode != 'JAMB' || jambCodes.contains(s['code'])).take(4)) {
         final id = (s['id'] as num).toInt();
+        final max = rules.maxFor(s).clamp(5, 200);
         _subjects.add(id);
-        _counts[id] = '${s['code']}' == 'eng' ? 60 : 40;
+        _counts[id] = ('${s['code']}' == 'eng' ? 60 : 40).clamp(5, max);
       }
       if (_subjects.isEmpty && subs.isNotEmpty) {
         final id = (subs.first['id'] as num).toInt();
+        final max = rules.maxFor(subs.first).clamp(5, 200);
         _subjects.add(id);
-        _counts[id] = 20;
+        _counts[id] = 20.clamp(5, max);
       }
     }
+    final subById = {for (final s in subs) (s['id'] as num).toInt(): s};
+    int clampedCount(int id) {
+      final s = subById[id];
+      final max = s == null ? rules.maxQuestions.clamp(5, 200) : rules.maxFor(s).clamp(5, 200);
+      return (_counts[id] ?? 20).clamp(5, max);
+    }
+
     final yearsOpen = ({
       for (final y in open)
         if (y['exam_id'] == examId && y['cbt_open'] == true && _subjects.contains(y['subject_id'])) (y['year'] as num).toInt(),
     }.toList()..sort((a, b) => b.compareTo(a)));
     _years.removeWhere((y) => !yearsOpen.contains(y));
-    final total = _subjects.fold<int>(0, (t, id) => t + (_counts[id] ?? 20));
-    final suggested = (total * (widget.examCode == 'JAMB' ? 120 / 180 : 1.0)).round().clamp(5, rules.maxMinutes);
-    final minutes = (_minutes ?? suggested).clamp(5, rules.maxMinutes);
+    final total = _subjects.fold<int>(0, (t, id) => t + clampedCount(id));
+    final maxMins = rules.maxMinutes < 5 ? 5 : rules.maxMinutes;
+    final suggested = (total * (widget.examCode == 'JAMB' ? 120 / 180 : 1.0)).round().clamp(5, maxMins);
+    final minutes = (_minutes ?? suggested).clamp(5, maxMins);
 
     Widget block(String title, Widget child, {String? help}) => Padding(
       padding: const EdgeInsets.only(bottom: Space.s5),
@@ -146,7 +156,8 @@ class _CustomExamScreenState extends ConsumerState<CustomExamScreen> {
                         _subjects.remove(id);
                       } else {
                         _subjects.add(id);
-                        _counts.putIfAbsent(id, () => 20.clamp(1, rules.maxFor(s)));
+                        final max = rules.maxFor(s).clamp(5, 200);
+                        _counts.putIfAbsent(id, () => 20.clamp(5, max));
                       }
                     }),
                   ),
@@ -157,8 +168,8 @@ class _CustomExamScreenState extends ConsumerState<CustomExamScreen> {
             Builder(
               builder: (_) {
                 final id = (s['id'] as num).toInt();
-                final max = rules.maxFor(s);
-                final n = (_counts[id] ?? 20).clamp(5, max);
+                final max = rules.maxFor(s).clamp(5, 200);
+                final n = clampedCount(id);
                 final ts = topics.where((t) => t['subject_id'] == id).map((t) => '${t['name']}').toList();
                 final picked = _topics[id] ?? <String>{};
                 return Padding(
@@ -177,9 +188,9 @@ class _CustomExamScreenState extends ConsumerState<CustomExamScreen> {
                           value: n.toDouble(),
                           min: 5,
                           max: max.toDouble(),
-                          divisions: max - 5,
+                          divisions: max > 5 ? max - 5 : null,
                           label: '$n',
-                          onChanged: (v) => setState(() => _counts[id] = v.round()),
+                          onChanged: max > 5 ? (v) => setState(() => _counts[id] = v.round()) : null,
                         ),
                         Text('Up to $max for this subject.', style: context.ty.cap.col(c.textMuted)),
                         if (ts.isNotEmpty) ...[
@@ -242,10 +253,10 @@ class _CustomExamScreenState extends ConsumerState<CustomExamScreen> {
                   Slider(
                     value: minutes.toDouble(),
                     min: 5,
-                    max: rules.maxMinutes.toDouble(),
-                    divisions: (rules.maxMinutes - 5) ~/ 5,
+                    max: maxMins.toDouble(),
+                    divisions: maxMins >= 10 ? (maxMins - 5) ~/ 5 : null,
                     label: '$minutes min',
-                    onChanged: (v) => setState(() => _minutes = (v / 5).round() * 5),
+                    onChanged: maxMins > 5 ? (v) => setState(() => _minutes = (v / 5).round() * 5) : null,
                   ),
               ],
             ),

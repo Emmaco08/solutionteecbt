@@ -25,7 +25,10 @@ async function keys(): Promise<Map<string, CryptoKey>> {
   return map;
 }
 
-const b64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+const b64url = (s: string) => {
+  const clean = s.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  return Uint8Array.from(atob(clean + "===".slice((clean.length + 3) % 4)), (c) => c.charCodeAt(0));
+};
 
 /** DER ECDSA signature → raw r||s (64 bytes), which WebCrypto expects. */
 function derToRaw(der: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -48,29 +51,63 @@ function derToRaw(der: Uint8Array): Uint8Array<ArrayBuffer> {
   return raw;
 }
 
+/** Google Tink's RewardedAdsVerifier verifies the percent-decoded query string before "&signature=". */
+async function verifySsv(key: CryptoKey, rawSig: Uint8Array<ArrayBuffer>, rawMessage: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  try {
+    const decoded = decodeURIComponent(rawMessage);
+    if (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawSig, enc.encode(decoded))) return true;
+  } catch {
+    // Malformed percent-encoding: fall through to raw check
+  }
+  return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawSig, enc.encode(rawMessage));
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const q = url.search.slice(1);
   const at = q.indexOf("&signature=");
-  if (at < 0) return new Response("ok", { status: 200 }); // AdMob's "verify URL" ping has no signature
-  const message = q.slice(0, at);
+  if (at < 0) return new Response("ok", { status: 200 }); // AdMob's simple ping has no signature
+  const rawMessage = q.slice(0, at);
   const p = url.searchParams;
   const sig = p.get("signature") ?? "";
   const keyId = p.get("key_id") ?? "";
+  let key: CryptoKey | undefined;
   try {
-    const key = (await keys()).get(keyId) ?? (keyCache = null, (await keys()).get(keyId));
-    if (!key) return new Response("unknown key", { status: 400 });
-    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, derToRaw(b64url(sig)), new TextEncoder().encode(message));
-    if (!ok) return new Response("bad signature", { status: 400 });
-    const nonce = p.get("custom_data") ?? "";
-    const user = p.get("user_id") ?? "";
-    if (!UUID.test(nonce) || !UUID.test(user)) return new Response("ok", { status: 200 }); // verified but not ours (e.g. AdMob test)
-    const { data, error } = await admin.rpc("ad_reward_grant", { p_nonce: nonce, p_user: user, p_tx: p.get("transaction_id") ?? "", p_unit: p.get("ad_unit") ?? "" });
+    key = (await keys()).get(keyId) ?? (keyCache = null, (await keys()).get(keyId));
+  } catch (e) {
+    console.error("admob-ssv keys fetch failed", e);
+    return new Response("keys unavailable", { status: 503 }); // Ask AdMob to retry
+  }
+  if (!key) {
+    console.warn("admob-ssv unknown key_id", keyId);
+    return new Response("unknown key", { status: 400 });
+  }
+  try {
+    const rawSig = derToRaw(b64url(sig));
+    const ok = await verifySsv(key, rawSig, rawMessage);
+    if (!ok) {
+      console.warn("admob-ssv bad signature", { keyId });
+      return new Response("bad signature", { status: 400 });
+    }
+    const nonce = (p.get("custom_data") ?? "").trim();
+    const user = (p.get("user_id") ?? "").trim();
+    if (!UUID.test(nonce) || !UUID.test(user)) {
+      console.log("admob-ssv verified non-app callback (e.g. Verify URL test)");
+      return new Response("ok", { status: 200 });
+    }
+    const tx = (p.get("transaction_id") ?? "").trim();
+    const { data, error } = await admin.rpc("ad_reward_grant", {
+      p_nonce: nonce,
+      p_user: user,
+      p_tx: tx || `ssv:${nonce}`,
+      p_unit: (p.get("ad_unit") ?? "").trim(),
+    });
     if (error) {
       console.error("admob-ssv grant", error.message);
       return new Response("error", { status: 500 }); // AdMob retries
     }
-    console.log("admob-ssv", nonce, JSON.stringify(data));
+    console.log("admob-ssv granted", nonce, JSON.stringify(data));
     return new Response("ok", { status: 200 });
   } catch (e) {
     console.error("admob-ssv", e);

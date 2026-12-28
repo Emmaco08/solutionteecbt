@@ -402,11 +402,12 @@ class Ads {
 }
 
 /// The result of watching a rewarded video: [granted] = the reward is given; [counted] = one more video counted toward a
-/// reward that needs several ([count] of [need]).
+/// reward that needs several ([count] of [need]); [error] = a plain-English reason when nothing could be granted.
 class AdReward {
-  const AdReward({this.granted = false, this.counted = false, this.count = 0, this.need = 0});
+  const AdReward({this.granted = false, this.counted = false, this.count = 0, this.need = 0, this.error});
   final bool granted, counted;
   final int count, need;
+  final String? error;
   static const none = AdReward();
 }
 
@@ -421,8 +422,18 @@ Future<AdReward> watchForReward(
   String placement = '',
   bool interstitial = false,
 }) async {
-  final c = ref.read(adsConfigProvider).value ?? AdsConfig.off;
-  if (AdsGate.blocked || !c.format(interstitial ? 'rewarded_interstitial' : 'rewarded')) return AdReward.none;
+  if (AdsGate.blocked || kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    return const AdReward(error: 'Reward videos are only available on the Android app.');
+  }
+  var c = ref.read(adsConfigProvider).value ?? AdsConfig.off;
+  if (!c.on) {
+    try {
+      c = await ref.refresh(adsConfigProvider.future);
+    } catch (_) {}
+  }
+  if (!c.format(interstitial ? 'rewarded_interstitial' : 'rewarded')) {
+    return const AdReward(error: 'Reward videos are not available right now.');
+  }
   final sb = ref.read(supabaseProvider);
   final uid = sb.auth.currentUser?.id;
   if (uid == null) return AdReward.none;
@@ -430,7 +441,7 @@ Future<AdReward> watchForReward(
   try {
     start = Map<String, dynamic>.from(await sb.rpc('ad_reward_start', params: {'p_kind': kind, 'p_ref': itemRef}) as Map);
   } catch (_) {
-    return AdReward.none;
+    return const AdReward(error: 'Could not reach the server. Check your internet and try again.');
   }
   if (start['ok'] != true) {
     if (context.mounted) {
@@ -459,55 +470,116 @@ Future<AdReward> watchForReward(
   final test = start['test'] == true;
   final done = Completer<bool>();
   var earned = false;
+  var dismissed = false;
+  var showed = false;
+  int? loadErrorCode;
+  String? showError;
+  final loadTimer = Timer(const Duration(seconds: 25), () {
+    if (!showed && !done.isCompleted) {
+      showError = 'The video ad took too long to load. Check your internet and try again.';
+      done.complete(false);
+    }
+  });
+  void finish(bool ok) {
+    loadTimer.cancel();
+    if (!done.isCompleted) done.complete(ok);
+  }
+
   final ssv = ServerSideVerificationOptions(userId: uid, customData: nonce);
   FullScreenContentCallback<T> callbacks<T extends AdWithoutView>() => FullScreenContentCallback<T>(
-    onAdShowedFullScreenContent: (_) => Ads.instance.log(interstitial ? 'rewarded' : 'rewarded', placement),
+    onAdShowedFullScreenContent: (_) {
+      showed = true;
+      loadTimer.cancel();
+      Ads.instance.log('rewarded', placement);
+    },
     onAdClicked: (_) => Ads.instance.log('rewarded', placement, click: true),
     onAdDismissedFullScreenContent: (a) {
       a.dispose();
       Ads.instance._lastFull = DateTime.now();
-      if (!done.isCompleted) done.complete(earned);
+      dismissed = true;
+      if (earned) {
+        finish(true);
+      } else {
+        // On some Android builds onUserEarnedReward arrives right after dismiss over the platform channel.
+        Future<void>.delayed(const Duration(milliseconds: 600), () => finish(earned));
+      }
     },
     onAdFailedToShowFullScreenContent: (a, _) {
       a.dispose();
-      if (!done.isCompleted) done.complete(false);
+      showError = 'The video ad could not open. Please try again.';
+      finish(false);
     },
   );
   void failed(LoadAdError e) {
+    loadErrorCode = e.code;
     Ads.instance.result('rewarded', placement, error: e.code);
-    if (!done.isCompleted) done.complete(false);
+    finish(false);
   }
 
-  if (interstitial) {
-    await RewardedInterstitialAd.load(
-      adUnitId: c.unit('rewarded_interstitial'),
-      request: c.request,
-      rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
-        onAdLoaded: (ad) async {
-          await ad.setServerSideOptions(ssv);
-          ad.fullScreenContentCallback = callbacks<RewardedInterstitialAd>();
-          await ad.show(onUserEarnedReward: (_, _) => earned = true);
-        },
-        onAdFailedToLoad: failed,
-      ),
-    );
-  } else {
-    await RewardedAd.load(
-      adUnitId: c.unit('rewarded'),
-      request: c.request,
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) async {
-          await ad.setServerSideOptions(ssv);
-          ad.fullScreenContentCallback = callbacks<RewardedAd>();
-          await ad.show(onUserEarnedReward: (_, _) => earned = true);
-        },
-        onAdFailedToLoad: failed,
-      ),
-    );
+  void onEarned(AdWithoutView _, RewardItem _) {
+    earned = true;
+    if (dismissed) finish(true);
   }
-  if (!await done.future) return AdReward.none;
-  // The server gives (or counts) the reward when AdMob's signed callback arrives (usually a few seconds).
-  for (var i = 0; i < 12; i++) {
+
+  try {
+    if (interstitial) {
+      await RewardedInterstitialAd.load(
+        adUnitId: c.unit('rewarded_interstitial'),
+        request: c.request,
+        rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
+          onAdLoaded: (ad) async {
+            try {
+              await ad.setServerSideOptions(ssv);
+              ad.fullScreenContentCallback = callbacks<RewardedInterstitialAd>();
+              await ad.show(onUserEarnedReward: onEarned);
+            } catch (_) {
+              ad.dispose();
+              showError = 'The video ad could not start. Please try again.';
+              finish(false);
+            }
+          },
+          onAdFailedToLoad: failed,
+        ),
+      );
+    } else {
+      await RewardedAd.load(
+        adUnitId: c.unit('rewarded'),
+        request: c.request,
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) async {
+            try {
+              await ad.setServerSideOptions(ssv);
+              ad.fullScreenContentCallback = callbacks<RewardedAd>();
+              await ad.show(onUserEarnedReward: onEarned);
+            } catch (_) {
+              ad.dispose();
+              showError = 'The video ad could not start. Please try again.';
+              finish(false);
+            }
+          },
+          onAdFailedToLoad: failed,
+        ),
+      );
+    }
+  } catch (_) {
+    showError = 'Could not load a video ad right now. Please try again.';
+    finish(false);
+  }
+  final watched = await done.future;
+  loadTimer.cancel();
+  if (!watched) {
+    if (showError != null) return AdReward(error: showError);
+    if (loadErrorCode != null) {
+      return AdReward(
+        error: loadErrorCode == 2
+            ? 'No internet connection for the video ad. Check your network and try again.'
+            : 'No video ad is available right now. Please try again in a moment.',
+      );
+    }
+    return const AdReward(error: 'Watch the full video to the end to unlock.');
+  }
+  // The server gives (or counts) the reward when AdMob's signed callback arrives (or via guarded fallback after a short wait).
+  for (var i = 0; i < 14; i++) {
     try {
       final st = Map<String, dynamic>.from(await sb.rpc('ad_reward_status', params: {'p_nonce': nonce, 'p_test_claim': test}) as Map);
       final s = st['status'];
@@ -518,12 +590,17 @@ Future<AdReward> watchForReward(
     } catch (_) {}
     await Future<void>.delayed(const Duration(milliseconds: 1500));
   }
-  return AdReward.none;
+  return const AdReward(error: 'Could not confirm your reward yet. Check your internet and try again.');
 }
 
-/// Older callers: true when the reward was given.
-Future<bool> watchToUnlock(BuildContext context, WidgetRef ref, {required String kind, String? itemRef, String placement = ''}) async =>
-    (await watchForReward(context, ref, kind: kind, itemRef: itemRef, placement: placement)).granted;
+/// Older callers: true when the reward was given. Shows a message when watching could not complete.
+Future<bool> watchToUnlock(BuildContext context, WidgetRef ref, {required String kind, String? itemRef, String placement = ''}) async {
+  final r = await watchForReward(context, ref, kind: kind, itemRef: itemRef, placement: placement);
+  if (!r.granted && r.error != null && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.error!)));
+  }
+  return r.granted;
+}
 
 /// A skippable "watch to earn" video offered at a break (rewarded interstitial; AdMob requires an intro the student can
 /// skip). Only when the level offers it at [spot] and reward videos are left today. Sometimes it offers a locked year
@@ -562,6 +639,8 @@ Future<void> offerEarnVideo(BuildContext context, WidgetRef ref, String spot) as
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label is open $time. Enjoy!')));
     } else if (r.counted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r.count} of ${r.need} videos watched for $label.')));
+    } else if (r.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.error!)));
     }
     return;
   }
@@ -582,6 +661,8 @@ Future<void> offerEarnVideo(BuildContext context, WidgetRef ref, String spot) as
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('+$xp XP added to your wallet.')));
   } else if (r.counted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${r.count} of ${r.need} videos watched. ${r.need - r.count} more for +$xp XP.')));
+  } else if (r.error != null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.error!)));
   }
 }
 

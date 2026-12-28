@@ -23,6 +23,8 @@ export type SiteData = {
   channel: { url: string; title: string; text: string } | null;
 };
 
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.solutiontee.cbt";
+
 /** Live numbers and prices for the public website (cbt.solutiontee.com), cached for an hour. Never personal data. */
 export async function siteData(): Promise<SiteData> {
   "use cache";
@@ -31,7 +33,7 @@ export async function siteData(): Promise<SiteData> {
   const facts: RewardFacts = { cash: false, teens: false, pct: 5, maxPct: 100, xp: 50, finishXp: 20, cashEvery: 20, cashNaira: 5000, questions: 30000, firstYear: 1978, lastYear: 2025 };
   const fallback: SiteData = {
     plans: [], questions: 30000, subjects: 15, firstYear: 1978, lastYear: 2025, studyItems: 300,
-    fee: { on: false, pct: 1.5, flat: 100, flat_from: 2500, cap: 2000 }, playUrl: "", cms: mergeCms(null), facts, examLogos: false, channel: null,
+    fee: { on: false, pct: 1.5, flat: 100, flat_from: 2500, cap: 2000 }, playUrl: PLAY_STORE_URL, cms: mergeCms(null), facts, examLogos: false, channel: null,
   };
   if (!env.supabaseSecretKey) return fallback;
   const sb = createClient<Database>(env.supabaseUrl, env.supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -71,7 +73,7 @@ export async function siteData(): Promise<SiteData> {
     lastYear,
     studyItems: study.count ?? fallback.studyItems,
     fee: { ...fallback.fee, ...(fees.paystack ?? {}) },
-    playUrl: typeof s.site?.play_url === "string" && String(s.site.play_url).startsWith("https://play.google.com/") ? String(s.site.play_url) : "",
+    playUrl: typeof s.site?.play_url === "string" && String(s.site.play_url).startsWith("https://play.google.com/") ? String(s.site.play_url) : PLAY_STORE_URL,
   };
 }
 
