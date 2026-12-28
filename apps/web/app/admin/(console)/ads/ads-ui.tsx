@@ -9,8 +9,8 @@ import { saveAds } from "./actions";
 import { BANNER_SCREENS, BREAK_SPOTS, EARN_SPOTS, type AdsSettings, type Format, type Rules } from "./ads-shared";
 
 export type { AdsSettings } from "./ads-shared";
-type Day = { day: string; banner: number | null; native: number | null; interstitial: number | null; rewarded_shown: number | null; unlocks: number | null; clicks: number | null };
-export type AdsReport = { settings: Partial<AdsSettings> | null; days: Day[]; unlocks: Record<string, number>; loads?: Record<string, number> };
+type Day = { day: string; banner: number | null; native: number | null; interstitial: number | null; app_open?: number | null; rewarded_shown: number | null; unlocks: number | null; clicks: number | null; revenue_micros?: number | null };
+export type AdsReport = { settings: Partial<AdsSettings> | null; days: Day[]; unlocks: Record<string, number>; loads?: Record<string, number>; consent?: { adults: number; personalised_on: number } };
 
 const LEVELS: { id: string; label: string; what: string }[] = [
   { id: "off", label: "Off", what: "No ads at all." },
@@ -179,23 +179,26 @@ export function AdsBoard({ r }: { r: AdsReport }) {
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="font-bold">Last 30 days</h2>
-        <p className="text-sm text-muted-foreground">Counted by the app. Money is in your AdMob account, which pays out.</p>
+        <p className="text-sm text-muted-foreground">Counted by the app (including AdMob impression revenue estimates). Final earnings and payouts are in your AdMob account.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Pill tone="info">{total("banner") + total("native") + total("interstitial")} ads seen</Pill>
+          <Pill tone="info">{total("banner") + total("native") + total("interstitial") + total("app_open")} ads seen</Pill>
           <Pill tone="gold">{total("unlocks")} rewarded videos</Pill>
+          <Pill tone="ok">Est. ${(total("revenue_micros") / 1_000_000).toFixed(2)}</Pill>
+          {r.consent ? <Pill>{r.consent.personalised_on}/{r.consent.adults} adults personalised</Pill> : null}
           {Object.entries(r.unlocks).map(([k, n]) => <Pill key={k}>{k.replace("_", " ")}: {n}</Pill>)}
         </div>
         {r.days.length ? (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-muted-foreground">
-                <tr><th className="py-2">Day</th><th>Banners</th><th>Cards</th><th>Break ads</th><th>Rewarded shown</th><th>Rewards</th><th>Clicks</th></tr>
+                <tr><th className="py-2">Day</th><th>Banners</th><th>Cards</th><th>Break ads</th><th>App open</th><th>Rewarded shown</th><th>Rewards</th><th>Clicks</th><th>Est. USD</th></tr>
               </thead>
               <tbody>
                 {r.days.map((d) => (
                   <tr key={d.day} className="border-t border-border">
                     <td className="py-2 font-bold">{d.day}</td><td>{d.banner ?? 0}</td><td>{d.native ?? 0}</td><td>{d.interstitial ?? 0}</td>
-                    <td>{d.rewarded_shown ?? 0}</td><td>{d.unlocks ?? 0}</td><td>{d.clicks ?? 0}</td>
+                    <td>{d.app_open ?? 0}</td><td>{d.rewarded_shown ?? 0}</td><td>{d.unlocks ?? 0}</td><td>{d.clicks ?? 0}</td>
+                    <td>${((Number(d.revenue_micros) || 0) / 1_000_000).toFixed(3)}</td>
                   </tr>
                 ))}
               </tbody>

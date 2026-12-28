@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -21,6 +22,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var device: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15+ backward-compatible edge-to-edge (clears Play Console edge-to-edge warning).
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         PaystackBridge.register(this)
     }

@@ -90,6 +90,8 @@ flutter {
 dependencies {
     // FileProvider for the in-app update of the direct app (D-080).
     implementation("androidx.core:core-ktx:1.13.1")
+    // Backward-compatible Android 15 edge-to-edge (Play Console requirement).
+    implementation("androidx.activity:activity-ktx:1.9.3")
     // Paystack's own payment sheet inside the direct app (D-089). The Play app pays with Google Play Billing.
     "directImplementation"("com.paystack.android:paystack-ui:0.1.8")
     // Google Mobile Ads asks for WorkManager 2.7.0 (2021); use a current one (big update 2, step B).

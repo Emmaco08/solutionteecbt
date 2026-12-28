@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ads.dart';
+import '../../core/analytics.dart';
 import '../../core/image_cache.dart';
 import '../../core/providers.dart';
 import '../../core/secure_screen.dart';
@@ -197,6 +198,9 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
           icon: resumed ? PhosphorIcons.cloudCheck(PhosphorIconsStyle.fill) : PhosphorIcons.playCircle(PhosphorIconsStyle.fill),
           above: 72,
         );
+      }
+      if (!resumed) {
+        Analytics.instance.logExamStarted(mode: a.mode, exam: a.examCode, questions: rows.length);
       }
       _startTick();
     } catch (e) {
@@ -421,6 +425,7 @@ class _CbtScreenState extends ConsumerState<CbtScreen> with WidgetsBindingObserv
       toast(context, 'Could not submit. Please try again.', icon: PhosphorIcons.warningCircle(PhosphorIconsStyle.fill), above: 72);
       return;
     }
+    Analytics.instance.logExamCompleted(mode: _a?.mode ?? 'cbt', exam: _a?.examCode);
     ref.invalidate(unfinishedProvider);
     ref.invalidate(practiceStatsProvider);
     if (!mounted) return;

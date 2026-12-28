@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/ads.dart';
+import 'core/analytics.dart';
 import 'core/app_gate.dart';
 import 'core/providers.dart';
 import 'core/secure_screen.dart';
@@ -25,7 +26,12 @@ class SolutionTeeApp extends ConsumerWidget {
     final cp = all?['cash_prizes'], lg = all?['exam_logos'];
     cashPrizesOn = cp is Map && cp['on'] == true;
     examLogosOn = lg is Map && lg['on'] == true;
-    adsConsent = ref.watch(profileProvider).value?['ads_consent'] == true;
+    final profile = ref.watch(profileProvider).value;
+    adsConsent = profile?['ads_consent'] == true;
+    adsConsentChosen = profile?['ads_consent_at'] != null;
+    final uid = profile?['id']?.toString();
+    final tier = ref.watch(myPlanProvider).value?['tier'] as String?;
+    Analytics.instance.setUser(uid, planTier: tier);
     final p = all?['screen_protection'];
     SecureScreen.policy(wholeApp: p is Map && p['whole_app'] == true, exams: !(p is Map && p['exams'] == false));
     return MaterialApp.router(

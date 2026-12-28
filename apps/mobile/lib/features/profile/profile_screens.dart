@@ -690,7 +690,10 @@ bool _adult(WidgetRef ref) {
 Future<void> _setAdsConsent(BuildContext context, WidgetRef ref, bool on) async {
   try {
     await ref.read(supabaseProvider).rpc('set_ads_consent', params: {'p_on': on});
+    adsConsent = on;
+    adsConsentChosen = true;
     ref.invalidate(profileProvider);
+    ref.invalidate(adsConfigProvider);
     if (context.mounted) toast(context, on ? 'Ads can now match your interests' : 'Ads will not use your activity');
   } catch (_) {
     if (context.mounted) toast(context, 'Could not save. Check your internet and try again.');
@@ -810,7 +813,7 @@ class SettingsScreen extends ConsumerWidget {
                           icon: PhosphorIcons.shieldCheck(PhosphorIconsStyle.fill),
                           title: 'Ad privacy choices',
                           caption: 'How Google may use your data for ads',
-                          onTap: Ads.showPrivacyOptions,
+                          onTap: () => Ads.showPrivacyOptions(ref),
                         ),
                       ],
                     ),

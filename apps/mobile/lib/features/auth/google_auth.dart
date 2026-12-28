@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/analytics.dart';
 import '../../core/api.dart';
 import '../../core/platform.dart';
 import '../../core/providers.dart';
@@ -95,6 +96,11 @@ Future<GoogleResult> _afterSignIn(WidgetRef ref, User? user, String? referralCod
       } catch (_) {}
     }
     ref.read(apiProvider).notify('welcome');
+  }
+  if (isNew) {
+    Analytics.instance.logSignUp('google');
+  } else {
+    Analytics.instance.logLogin('google');
   }
   ref.invalidate(profileProvider);
   return isNew ? GoogleResult.created : GoogleResult.signedIn;

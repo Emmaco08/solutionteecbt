@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/analytics.dart';
 import '../../core/providers.dart';
 import '../../data/study_repo.dart';
 import '../../theme/theme.dart';
@@ -123,6 +124,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with WidgetsBin
     switch (r) {
       case PaySuccess(:final expiresAt):
         _poll?.cancel();
+        Analytics.instance.logPurchase(
+          planCode: widget.planCode,
+          valueNgn: (_quote?.amountKobo ?? _quote?.listKobo ?? 0) / 100.0,
+          method: usesPaystackNow(ref) ? 'paystack' : 'google_play',
+        );
         refreshPlan(ref);
         context.go(
           '/pay-success',
@@ -204,6 +210,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with WidgetsBin
   Future<void> _go() async {
     setState(() => (_stage = _Stage.opening, _payErr = null));
     final plan = _plan;
+    Analytics.instance.logBeginCheckout(planCode: widget.planCode, valueNgn: (_quote?.amountKobo ?? _quote?.listKobo ?? 0) / 100.0);
     final p = _pay;
     if (p is PaystackProvider) p.dark = Theme.of(context).brightness == Brightness.dark;
     final r = await p.buy(plan, code: (_quote?.discountKobo ?? 0) > 0 ? _quote?.code : null, channel: payChannel(_method, _bank));

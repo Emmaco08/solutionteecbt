@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/analytics.dart';
 import '../../core/api.dart';
 import '../../core/providers.dart';
 import '../../data/db.dart';
@@ -193,6 +194,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     setState(() => _busy = true);
     try {
       final len = await this.ref.read(apiProvider).signUp(email: email, password: _pw.text, fullName: '', referralCode: ref);
+      Analytics.instance.logSignUp('email');
       if (!mounted) return;
       final args = VerifyArgs(email: email, type: OtpType.signup, codeLength: len, password: _pw.text);
       await VerifyArgs.remember(this.ref.read(dbProvider), args);
@@ -555,6 +557,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _busy = true);
     try {
       await Supabase.instance.client.auth.signInWithPassword(email: email, password: _pw.text);
+      Analytics.instance.logLogin('email');
       ref.invalidate(profileProvider);
       final next = await nextRoute(ref);
       if (mounted) context.go(next == '/home' ? '/welcome-back' : next);

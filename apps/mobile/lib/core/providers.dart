@@ -119,8 +119,11 @@ List<Map<String, dynamic>> rows(Object? j) => [for (final r in (j as List? ?? co
 bool cashPrizesOn = false;
 bool examLogosOn = false;
 
-/// The student turned on personalised ads in Settings (adults only; set in app.dart from the profile).
+/// The student's personalised-ads preference (adults only; set in app.dart from the profile).
+/// [adsConsentChosen] is true once `profiles.ads_consent_at` is recorded so the one-time NDPA prompt does not repeat
+/// and so EEA/UK/Switzerland UMP consent is not overridden unless the student explicitly opts out in Settings.
 bool adsConsent = false;
+bool adsConsentChosen = false;
 
 final appSettingsProvider = FutureProvider<Map<String, dynamic>>(
   (ref) => cached(ref, 'app_settings', (s) => s.from('app_settings').select('key, value'), (j) => {for (final r in rows(j)) r['key'] as String: r['value']}),

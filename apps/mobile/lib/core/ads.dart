@@ -12,16 +12,18 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import '../data/db.dart';
 import '../features/setup/age_gate.dart' show blockUnder13;
 
+import 'analytics.dart';
 import 'earn_offer.dart';
 import 'house_ads.dart';
 import 'providers.dart';
 
-/// Google AdMob (big update 2, step B, D-101). The admin sets a level (Off … Ultra) and the server answers with what
-/// this student may see (`ads_config`): Premium and "Off" mean no ads. Rules kept here:
+/// Google AdMob (big update 2, step B, D-101, upgraded D-190). The admin sets a level (Off … Ultra) and the server
+/// answers with what this student may see (`ads_config`): Premium and "Off" mean no ads. Rules kept here:
 /// - never during a running exam, on the CBT question screen or at checkout ([AdsGate]);
-/// - banners at the top of lists, card (native) ads between list items, break (interstitial) ads only at breaks with
-///   gaps and a daily cap, rewarded "watch to unlock" always the student's choice and granted by the server;
-/// - personalised ads only for 18+, non-personalised under 18, child-directed under 13 (birth year asked once).
+/// - adaptive banners at the top of lists, card (native) ads between list items, break (interstitial) ads only at breaks
+///   with gaps and a daily cap, rewarded "watch to unlock" always the student's choice and granted by the server;
+/// - personalised ads only for 18+ with consent (UMP in EEA/UK/Switzerland; NDPA prompt elsewhere), non-personalised
+///   under 18, child-directed under 13 (birth year asked once).
 class AdsConfig {
   AdsConfig(this.j);
   final Map<String, dynamic> j;
@@ -57,10 +59,10 @@ class AdsConfig {
   bool bannerOn(String screen) => format('banner') && _l('banner_screens').contains(screen);
   int reward(String k) => ((j['rewards'] as Map?)?[k] as num?)?.toInt() ?? 0;
 
-  /// Google's sample units are used in test mode or when the admin left a unit empty.
+  /// Real ad unit in live mode (empty = not configured yet; NEVER serve Google sample test ads in live production).
+  /// Google's official sample units are used only while test mode is enabled.
   String unit(String f) {
-    final real = '${(j['units'] as Map?)?[f] ?? ''}'.trim();
-    if (!test && real.isNotEmpty) return real;
+    if (!test) return '${(j['units'] as Map?)?[f] ?? ''}'.trim();
     return switch (f) {
       'banner' => 'ca-app-pub-3940256099942544/6300978111',
       'native' => 'ca-app-pub-3940256099942544/2247696110',
@@ -71,8 +73,15 @@ class AdsConfig {
     };
   }
 
-  /// Personalised only when the server allows it (18+) and the student said yes in Settings (D-110).
-  AdRequest get request => AdRequest(nonPersonalizedAds: !(personalised && adsConsent));
+  /// Whether personalised ads may be requested for this student:
+  /// - Under 18 / unknown age: NEVER personalised.
+  /// - 18+ in EEA / UK / Switzerland ([Ads.umpManaged]): governed natively by Google's certified UMP TCF v2.2 consent
+  ///   string unless the student explicitly switched Personalised ads off in Settings.
+  /// - 18+ outside EEA / UK / Switzerland: requires clear NDPA consent (`adsConsent == true`, D-110).
+  bool get allowPersonalised => personalised && (Ads.umpManaged ? !(adsConsentChosen && !adsConsent) : adsConsent);
+
+  /// Personalised only when allowed by age and consent.
+  AdRequest get request => AdRequest(nonPersonalizedAds: !allowPersonalised);
 }
 
 /// What the server says this student sees. Read when the app opens (and after sign-in / Premium changes).
@@ -83,8 +92,11 @@ final adsConfigProvider = FutureProvider<AdsConfig>((ref) async {
     final j = await ref.read(supabaseProvider).rpc('ads_config').timeout(const Duration(seconds: 12));
     final c = AdsConfig(Map<String, dynamic>.from((j as Map?) ?? const {}));
     Ads.instance._db = ref.read(dbProvider);
-    // No ads until Google's consent check says ads may be requested (EEA/UK message, D-119).
+    // No ads until Google's consent check says ads may be requested (EEA/UK/Switzerland UMP message, D-119).
     if (c.on && !await Ads.instance._init(c)) return AdsConfig.off;
+    if (!c.on) {
+      unawaited(Analytics.instance.syncConsent(ageGroup: c.ageGroup, personalizedAdsAllowed: false));
+    }
     return c;
   } catch (_) {
     return AdsConfig.off;
@@ -102,14 +114,26 @@ class AdsGate {
 class Ads {
   Ads._();
   static final instance = Ads._();
+  static const _adExpiry = Duration(minutes: 55);
   bool _started = false;
+  String? _lastAgeGroup;
+  bool? _lastPersonalised;
   AdsConfig _c = AdsConfig.off;
   AppDb? _db;
   final _rand = math.Random();
   InterstitialAd? _inter;
+  DateTime? _interLoadedAt;
   bool _loadingInter = false;
+  int _interFails = 0;
+  DateTime? _interRetryAfter;
   AppOpenAd? _open;
+  DateTime? _openLoadedAt;
   bool _loadingOpen = false;
+  DateTime? _openRetryAfter;
+  RewardedAd? _rewarded;
+  DateTime? _rewardedLoadedAt;
+  bool _loadingRewarded = false;
+  DateTime? _rewardedRetryAfter;
   DateTime? _lastFull, _pausedAt;
   int _interToday = 0;
   String _interDay = '';
@@ -117,8 +141,11 @@ class Ads {
   final _pending = <String, Map<String, int>>{};
   Timer? _flush;
 
-  /// True when Google says this student can change their consent choice (EEA/UK): Settings shows "Ad privacy choices".
+  /// True when Google says this student can change their consent choice (EEA/UK/Switzerland): Settings shows "Ad privacy choices".
   static final privacyOptions = ValueNotifier<bool>(false);
+
+  /// True when Google's certified UMP CMP handled consent for this user (EEA, UK, or Switzerland).
+  static bool umpManaged = false;
 
   /// Google's User Messaging Platform (lawyer's list, D-119). Students in the EEA, UK and Switzerland see Google's
   /// consent message (set up in AdMob → Privacy & messaging) before any ad loads; everywhere else Google answers "not
@@ -145,15 +172,20 @@ class Ads {
       await form.future.timeout(const Duration(minutes: 5));
     } catch (_) {}
     try {
-      privacyOptions.value = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
-      return await ConsentInformation.instance.canRequestAds();
+      final privacyReq = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
+      final consentStatus = await ConsentInformation.instance.getConsentStatus();
+      final canAds = await ConsentInformation.instance.canRequestAds();
+      privacyOptions.value = privacyReq;
+      umpManaged = privacyReq || consentStatus == ConsentStatus.obtained;
+      unawaited(Analytics.instance.syncConsent(ageGroup: c.ageGroup, personalizedAdsAllowed: c.allowPersonalised, analyticsAllowed: canAds || !umpManaged));
+      return canAds;
     } catch (_) {
       return false;
     }
   }
 
-  /// Opens Google's consent choices again (Settings → Ad privacy choices).
-  static Future<void> showPrivacyOptions() async {
+  /// Opens Google's consent choices again (Settings → Ad privacy choices) and refreshes ad & analytics consent state.
+  static Future<void> showPrivacyOptions([WidgetRef? ref]) async {
     final done = Completer<void>();
     unawaited(
       ConsentForm.showPrivacyOptionsForm((_) {
@@ -163,27 +195,62 @@ class Ads {
     try {
       await done.future.timeout(const Duration(minutes: 5));
     } catch (_) {}
+    try {
+      final privacyReq = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
+      final consentStatus = await ConsentInformation.instance.getConsentStatus();
+      final canAds = await ConsentInformation.instance.canRequestAds();
+      privacyOptions.value = privacyReq;
+      umpManaged = privacyReq || consentStatus == ConsentStatus.obtained;
+      final c = instance._c;
+      unawaited(Analytics.instance.syncConsent(ageGroup: c.ageGroup, personalizedAdsAllowed: c.allowPersonalised, analyticsAllowed: canAds || !umpManaged));
+      instance._clearPreloaded();
+      ref?.invalidate(adsConfigProvider);
+    } catch (_) {}
+  }
+
+  void _clearPreloaded() {
+    _inter?.dispose();
+    _inter = null;
+    _interLoadedAt = null;
+    _open?.dispose();
+    _open = null;
+    _openLoadedAt = null;
+    _rewarded?.dispose();
+    _rewarded = null;
+    _rewardedLoadedAt = null;
   }
 
   Future<bool> _init(AdsConfig c) async {
     _c = c;
-    if (_started) return true;
-    if (!await _consent(c)) return false;
-    _started = true;
-    await MobileAds.instance.initialize();
-    await MobileAds.instance.updateRequestConfiguration(
-      RequestConfiguration(
-        // Under 13: child treatment; 13-17 or unknown: teen treatment (never personalised); 18+: no restriction.
-        ageRestrictedTreatment: c.ageGroup == 'child'
-            ? AgeRestrictedTreatment.child
-            : c.ageGroup == 'adult'
-            ? AgeRestrictedTreatment.unspecified
-            : AgeRestrictedTreatment.teen,
-        maxAdContentRating: c.ageGroup == 'adult' ? MaxAdContentRating.t : MaxAdContentRating.g,
-      ),
-    );
-    // Have a break ad ready before the first break (otherwise the first break only starts loading one).
+    final ageChanged = _lastAgeGroup != c.ageGroup;
+    final consentChanged = _lastPersonalised != null && _lastPersonalised != c.allowPersonalised;
+    if (!_started || ageChanged) {
+      if (!await _consent(c)) return false;
+      if (!_started) {
+        _started = true;
+        await MobileAds.instance.initialize();
+      }
+      _lastAgeGroup = c.ageGroup;
+      await MobileAds.instance.updateRequestConfiguration(
+        RequestConfiguration(
+          // Under 13: child treatment; 13-17 or unknown: teen treatment (never personalised); 18+: no restriction.
+          ageRestrictedTreatment: c.ageGroup == 'child'
+              ? AgeRestrictedTreatment.child
+              : c.ageGroup == 'adult'
+              ? AgeRestrictedTreatment.unspecified
+              : AgeRestrictedTreatment.teen,
+          maxAdContentRating: c.ageGroup == 'adult' ? MaxAdContentRating.t : MaxAdContentRating.g,
+        ),
+      );
+      _clearPreloaded();
+    } else if (consentChanged) {
+      _clearPreloaded();
+    }
+    _lastPersonalised = c.allowPersonalised;
+    unawaited(Analytics.instance.syncConsent(ageGroup: c.ageGroup, personalizedAdsAllowed: c.allowPersonalised));
+    // Preload break and rewarded ads so they open immediately when needed.
     unawaited(_loadInter());
+    unawaited(preloadRewarded());
     return true;
   }
 
@@ -192,15 +259,34 @@ class Ads {
   void result(String format, String placement, {int? error}) => log(format, '$placement#${error == null ? 'ok' : 'e$error'}');
 
   /// Counts sent to the server in small batches (admin report).
-  void log(String format, String placement, {bool click = false}) {
+  void log(String format, String placement, {bool click = false, int revenueMicros = 0}) {
     final k = '$format|$placement';
-    final m = _pending.putIfAbsent(k, () => {'impressions': 0, 'clicks': 0});
-    if (click) {
+    final m = _pending.putIfAbsent(k, () => {'impressions': 0, 'clicks': 0, 'revenue_micros': 0});
+    if (revenueMicros > 0) {
+      m['revenue_micros'] = m['revenue_micros']! + revenueMicros;
+    } else if (click) {
       m['clicks'] = m['clicks']! + 1;
     } else {
       m['impressions'] = m['impressions']! + 1;
     }
     _flush ??= Timer(const Duration(seconds: 8), _send);
+  }
+
+  /// Impression-Level Ad Revenue callback (`onPaidEvent`): reports micro-USD revenue to both Firebase Analytics
+  /// (`ad_impression` for Google Ads/AdMob LTV) and our admin daily report (`ad_daily.revenue_micros`).
+  void logPaid(String format, String placement, String adUnitId, double valueMicros, String currencyCode, {String? adSource}) {
+    final micros = valueMicros.isFinite && valueMicros > 0 ? valueMicros.round() : 0;
+    if (micros > 0) {
+      log(format, placement, revenueMicros: micros);
+    }
+    Analytics.instance.logAdImpression(
+      format: format,
+      placement: placement,
+      adUnitId: adUnitId,
+      valueUsd: micros / 1000000.0,
+      currency: currencyCode,
+      adSource: adSource,
+    );
   }
 
   Future<void> _send() async {
@@ -230,23 +316,82 @@ class Ads {
 
   Future<void> _loadInter() async {
     final c = _c;
-    if (c.interstitialPerDay == 0 || _inter != null || _loadingInter) return;
+    final unitId = c.unit('interstitial');
+    if (c.interstitialPerDay == 0 || unitId.isEmpty || _loadingInter) return;
+    if (_inter != null) {
+      if (_interLoadedAt != null && DateTime.now().difference(_interLoadedAt!) < _adExpiry) return;
+      _inter?.dispose();
+      _inter = null;
+      _interLoadedAt = null;
+    }
+    if (_interRetryAfter != null && DateTime.now().isBefore(_interRetryAfter!)) return;
     _loadingInter = true;
     await InterstitialAd.load(
-      adUnitId: c.unit('interstitial'),
+      adUnitId: unitId,
       request: c.request,
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _inter = ad;
+          _interLoadedAt = DateTime.now();
           _loadingInter = false;
+          _interFails = 0;
+          _interRetryAfter = null;
           result('interstitial', 'break');
         },
         onAdFailedToLoad: (e) {
           _loadingInter = false;
+          _interFails = (_interFails + 1).clamp(1, 4);
+          _interRetryAfter = DateTime.now().add(Duration(seconds: 20 * _interFails));
           result('interstitial', 'break', error: e.code);
         },
       ),
     );
+  }
+
+  /// Preloads a standard rewarded ad so tapping "Watch to unlock" opens instantly with no spinner wait.
+  Future<void> preloadRewarded() async {
+    final c = _c;
+    final unitId = c.unit('rewarded');
+    if (!c.format('rewarded') || c.rewardedLeft <= 0 || unitId.isEmpty || _loadingRewarded) return;
+    if (_rewarded != null) {
+      if (_rewardedLoadedAt != null && DateTime.now().difference(_rewardedLoadedAt!) < _adExpiry) return;
+      _rewarded?.dispose();
+      _rewarded = null;
+      _rewardedLoadedAt = null;
+    }
+    if (_rewardedRetryAfter != null && DateTime.now().isBefore(_rewardedRetryAfter!)) return;
+    _loadingRewarded = true;
+    await RewardedAd.load(
+      adUnitId: unitId,
+      request: c.request,
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _rewarded = ad;
+          _rewardedLoadedAt = DateTime.now();
+          _loadingRewarded = false;
+          _rewardedRetryAfter = null;
+          result('rewarded', 'preload');
+        },
+        onAdFailedToLoad: (e) {
+          _loadingRewarded = false;
+          _rewardedRetryAfter = DateTime.now().add(const Duration(seconds: 45));
+          result('rewarded', 'preload', error: e.code);
+        },
+      ),
+    );
+  }
+
+  RewardedAd? _takePreloadedRewarded() {
+    final ad = _rewarded;
+    final at = _rewardedLoadedAt;
+    _rewarded = null;
+    _rewardedLoadedAt = null;
+    if (ad == null) return null;
+    if (at != null && DateTime.now().difference(at) >= _adExpiry) {
+      ad.dispose();
+      return null;
+    }
+    return ad;
   }
 
   /// Gets a break ad ready (call when a break is near, e.g. when results open).
@@ -322,12 +467,20 @@ class Ads {
       _lastFull = DateTime.now();
       if (shown) return true;
     }
-    final ad = _inter;
+    var ad = _inter;
+    if (ad != null && _interLoadedAt != null && DateTime.now().difference(_interLoadedAt!) >= _adExpiry) {
+      ad.dispose();
+      ad = null;
+      _inter = null;
+      _interLoadedAt = null;
+    }
     if (ad == null) {
       unawaited(_loadInter());
       return false;
     }
     _inter = null;
+    _interLoadedAt = null;
+    ad.onPaidEvent = (a, v, _, cur) => logPaid('interstitial', spot, a.adUnitId, v, cur, adSource: a.responseInfo?.loadedAdapterResponseInfo?.adSourceName);
     final closed = Completer<void>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) => log('interstitial', spot),
@@ -359,19 +512,30 @@ class Ads {
   void paused() {
     _pausedAt = DateTime.now();
     final c = _c;
-    if (c.appOpenAfterMin <= 0 || _open != null || _loadingOpen) return;
+    final unitId = c.unit('app_open');
+    if (c.appOpenAfterMin <= 0 || unitId.isEmpty || _loadingOpen) return;
+    if (_open != null) {
+      if (_openLoadedAt != null && DateTime.now().difference(_openLoadedAt!) < _adExpiry) return;
+      _open?.dispose();
+      _open = null;
+      _openLoadedAt = null;
+    }
+    if (_openRetryAfter != null && DateTime.now().isBefore(_openRetryAfter!)) return;
     _loadingOpen = true;
     AppOpenAd.load(
-      adUnitId: c.unit('app_open'),
+      adUnitId: unitId,
       request: c.request,
       adLoadCallback: AppOpenAdLoadCallback(
         onAdLoaded: (ad) {
           _open = ad;
+          _openLoadedAt = DateTime.now();
           _loadingOpen = false;
+          _openRetryAfter = null;
           result('app_open', 'resume');
         },
         onAdFailedToLoad: (e) {
           _loadingOpen = false;
+          _openRetryAfter = DateTime.now().add(const Duration(seconds: 60));
           result('app_open', 'resume', error: e.code);
         },
       ),
@@ -385,8 +549,19 @@ class Ads {
     _pausedAt = null;
     final c = _c;
     final ad = _open;
-    if (ad == null || c.appOpenAfterMin <= 0 || away.inMinutes < c.appOpenAfterMin || AdsGate.blocked || _recentFull) return;
+    final expired = _openLoadedAt != null && DateTime.now().difference(_openLoadedAt!) >= _adExpiry;
+    if (ad == null || expired) {
+      if (expired) {
+        _open?.dispose();
+        _open = null;
+        _openLoadedAt = null;
+      }
+      return;
+    }
+    if (c.appOpenAfterMin <= 0 || away.inMinutes < c.appOpenAfterMin || AdsGate.blocked || _recentFull) return;
     _open = null;
+    _openLoadedAt = null;
+    ad.onPaidEvent = (a, v, _, cur) => logPaid('app_open', 'resume', a.adUnitId, v, cur, adSource: a.responseInfo?.loadedAdapterResponseInfo?.adSourceName);
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) => log('app_open', 'resume'),
       onAdClicked: (_) => log('app_open', 'resume', click: true),
@@ -431,7 +606,9 @@ Future<AdReward> watchForReward(
       c = await ref.refresh(adsConfigProvider.future);
     } catch (_) {}
   }
-  if (!c.format(interstitial ? 'rewarded_interstitial' : 'rewarded')) {
+  final formatName = interstitial ? 'rewarded_interstitial' : 'rewarded';
+  final unitId = c.unit(formatName);
+  if (!c.format(formatName) || unitId.isEmpty) {
     return const AdReward(error: 'Reward videos are not available right now.');
   }
   final sb = ref.read(supabaseProvider);
@@ -490,13 +667,14 @@ Future<AdReward> watchForReward(
     onAdShowedFullScreenContent: (_) {
       showed = true;
       loadTimer.cancel();
-      Ads.instance.log('rewarded', placement);
+      Ads.instance.log(formatName, placement);
     },
-    onAdClicked: (_) => Ads.instance.log('rewarded', placement, click: true),
+    onAdClicked: (_) => Ads.instance.log(formatName, placement, click: true),
     onAdDismissedFullScreenContent: (a) {
       a.dispose();
       Ads.instance._lastFull = DateTime.now();
       dismissed = true;
+      if (!interstitial) unawaited(Ads.instance.preloadRewarded());
       if (earned) {
         finish(true);
       } else {
@@ -506,13 +684,14 @@ Future<AdReward> watchForReward(
     },
     onAdFailedToShowFullScreenContent: (a, _) {
       a.dispose();
+      if (!interstitial) unawaited(Ads.instance.preloadRewarded());
       showError = 'The video ad could not open. Please try again.';
       finish(false);
     },
   );
   void failed(LoadAdError e) {
     loadErrorCode = e.code;
-    Ads.instance.result('rewarded', placement, error: e.code);
+    Ads.instance.result(formatName, placement, error: e.code);
     finish(false);
   }
 
@@ -521,14 +700,30 @@ Future<AdReward> watchForReward(
     if (dismissed) finish(true);
   }
 
+  Future<void> showRewarded(RewardedAd ad) async {
+    try {
+      ad.onPaidEvent = (a, v, _, cur) =>
+          Ads.instance.logPaid(formatName, placement, a.adUnitId, v, cur, adSource: a.responseInfo?.loadedAdapterResponseInfo?.adSourceName);
+      await ad.setServerSideOptions(ssv);
+      ad.fullScreenContentCallback = callbacks<RewardedAd>();
+      await ad.show(onUserEarnedReward: onEarned);
+    } catch (_) {
+      ad.dispose();
+      showError = 'The video ad could not start. Please try again.';
+      finish(false);
+    }
+  }
+
   try {
     if (interstitial) {
       await RewardedInterstitialAd.load(
-        adUnitId: c.unit('rewarded_interstitial'),
+        adUnitId: unitId,
         request: c.request,
         rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
           onAdLoaded: (ad) async {
             try {
+              ad.onPaidEvent = (a, v, _, cur) =>
+                  Ads.instance.logPaid(formatName, placement, a.adUnitId, v, cur, adSource: a.responseInfo?.loadedAdapterResponseInfo?.adSourceName);
               await ad.setServerSideOptions(ssv);
               ad.fullScreenContentCallback = callbacks<RewardedInterstitialAd>();
               await ad.show(onUserEarnedReward: onEarned);
@@ -542,24 +737,16 @@ Future<AdReward> watchForReward(
         ),
       );
     } else {
-      await RewardedAd.load(
-        adUnitId: c.unit('rewarded'),
-        request: c.request,
-        rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (ad) async {
-            try {
-              await ad.setServerSideOptions(ssv);
-              ad.fullScreenContentCallback = callbacks<RewardedAd>();
-              await ad.show(onUserEarnedReward: onEarned);
-            } catch (_) {
-              ad.dispose();
-              showError = 'The video ad could not start. Please try again.';
-              finish(false);
-            }
-          },
-          onAdFailedToLoad: failed,
-        ),
-      );
+      final preloaded = Ads.instance._takePreloadedRewarded();
+      if (preloaded != null) {
+        await showRewarded(preloaded);
+      } else {
+        await RewardedAd.load(
+          adUnitId: unitId,
+          request: c.request,
+          rewardedAdLoadCallback: RewardedAdLoadCallback(onAdLoaded: (ad) => unawaited(showRewarded(ad)), onAdFailedToLoad: failed),
+        );
+      }
     }
   } catch (_) {
     showError = 'Could not load a video ad right now. Please try again.';
@@ -584,6 +771,7 @@ Future<AdReward> watchForReward(
       final st = Map<String, dynamic>.from(await sb.rpc('ad_reward_status', params: {'p_nonce': nonce, 'p_test_claim': test}) as Map);
       final s = st['status'];
       if (s == 'granted' || s == 'counted') {
+        if (s == 'granted') Analytics.instance.logAdRewardUnlocked(kind: kind, itemRef: itemRef);
         ref.invalidate(adsConfigProvider);
         return AdReward(granted: s == 'granted', counted: s == 'counted', count: (st['count'] as num?)?.toInt() ?? 0, need: (st['need'] as num?)?.toInt() ?? 0);
       }
@@ -666,6 +854,17 @@ Future<void> offerEarnVideo(BuildContext context, WidgetRef ref, String spot) as
   }
 }
 
+/// Resolves an Anchored Adaptive Banner size for the current screen width (higher fill rate & eCPM than fixed 320x50).
+Future<AdSize> _adaptiveBannerSize(double screenWidth) async {
+  final w = screenWidth.truncate();
+  if (w < 320) return AdSize.banner;
+  try {
+    return await AdSize.getLargeAnchoredAdaptiveBannerAdSize(w) ?? AdSize.banner;
+  } catch (_) {
+    return AdSize.banner;
+  }
+}
+
 /// A banner at the top of a list, under the header, when the level shows banners on [screen].
 class AdBanner extends ConsumerStatefulWidget {
   const AdBanner({super.key, required this.screen});
@@ -676,32 +875,62 @@ class AdBanner extends ConsumerStatefulWidget {
 
 class _AdBannerState extends ConsumerState<AdBanner> {
   BannerAd? _ad;
+  AdSize? _size;
   bool _ready = false;
+  bool _loading = false;
+  int _fails = 0;
+  Timer? _retry;
 
-  void _load(AdsConfig c) {
-    if (_ad != null || !c.bannerOn(widget.screen)) return;
-    _ad = BannerAd(
-      adUnitId: c.unit('banner'),
-      size: AdSize.banner,
-      request: c.request,
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          Ads.instance.result('banner', widget.screen);
-          if (mounted) setState(() => _ready = true);
-        },
-        onAdImpression: (_) => Ads.instance.log('banner', widget.screen),
-        onAdClicked: (_) => Ads.instance.log('banner', widget.screen, click: true),
-        onAdFailedToLoad: (ad, e) {
-          Ads.instance.result('banner', widget.screen, error: e.code);
-          ad.dispose();
-          _ad = null;
-        },
-      ),
-    )..load();
+  void _load(AdsConfig c, double width) {
+    final unitId = c.unit('banner');
+    if (_ad != null || _loading || _retry != null || _fails >= 3 || !c.bannerOn(widget.screen) || unitId.isEmpty) return;
+    _loading = true;
+    unawaited(() async {
+      final size = await _adaptiveBannerSize(width);
+      if (!mounted) return;
+      final banner = BannerAd(
+        adUnitId: unitId,
+        size: size,
+        request: c.request,
+        listener: BannerAdListener(
+          onAdLoaded: (ad) {
+            Ads.instance.result('banner', widget.screen);
+            _loading = false;
+            _fails = 0;
+            if (mounted) {
+              setState(() {
+                _size = size;
+                _ready = true;
+              });
+            }
+          },
+          onAdImpression: (_) => Ads.instance.log('banner', widget.screen),
+          onAdClicked: (_) => Ads.instance.log('banner', widget.screen, click: true),
+          onPaidEvent: (ad, v, _, cur) =>
+              Ads.instance.logPaid('banner', widget.screen, ad.adUnitId, v, cur, adSource: ad.responseInfo?.loadedAdapterResponseInfo?.adSourceName),
+          onAdFailedToLoad: (ad, e) {
+            Ads.instance.result('banner', widget.screen, error: e.code);
+            ad.dispose();
+            _ad = null;
+            _loading = false;
+            _fails++;
+            if (mounted && _fails < 3) {
+              _retry = Timer(Duration(seconds: 30 * _fails), () {
+                _retry = null;
+                if (mounted) setState(() {});
+              });
+            }
+          },
+        ),
+      );
+      _ad = banner;
+      await banner.load();
+    }());
   }
 
   @override
   void dispose() {
+    _retry?.cancel();
     _ad?.dispose();
     super.dispose();
   }
@@ -721,14 +950,15 @@ class _AdBannerState extends ConsumerState<AdBanner> {
     }
     if (!_decided) return const SizedBox.shrink();
     if (_house != null) return HouseBanner(ad: _house!);
-    _load(c);
+    _load(c, MediaQuery.sizeOf(context).width);
     if (!_ready || _ad == null) return const SizedBox.shrink();
+    final sz = _size ?? _ad!.size;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Center(
         child: SizedBox(
-          width: _ad!.size.width.toDouble(),
-          height: _ad!.size.height.toDouble(),
+          width: sz.width.toDouble(),
+          height: sz.height.toDouble(),
           child: AdWidget(ad: _ad!),
         ),
       ),
@@ -747,13 +977,60 @@ class AdNativeCard extends ConsumerStatefulWidget {
 class _AdNativeCardState extends ConsumerState<AdNativeCard> {
   NativeAd? _ad;
   bool _ready = false;
+  bool _loading = false;
+  int _fails = 0;
+  Timer? _retry;
   HouseAd? _house;
   bool _decided = false;
 
   @override
   void dispose() {
+    _retry?.cancel();
     _ad?.dispose();
     super.dispose();
+  }
+
+  void _load(AdsConfig c, bool dark) {
+    final unitId = c.unit('native');
+    if (_ad != null || _loading || _retry != null || _fails >= 3 || unitId.isEmpty) return;
+    _loading = true;
+    _ad = NativeAd(
+      adUnitId: unitId,
+      request: c.request,
+      nativeTemplateStyle: NativeTemplateStyle(
+        templateType: TemplateType.small,
+        cornerRadius: 16,
+        mainBackgroundColor: dark ? const Color(0xFF13233F) : Colors.white,
+        callToActionTextStyle: NativeTemplateTextStyle(textColor: const Color(0xFF0B1F44), backgroundColor: const Color(0xFFF2B233), size: 14),
+        primaryTextStyle: NativeTemplateTextStyle(textColor: dark ? Colors.white : const Color(0xFF0B1F44), size: 15),
+        secondaryTextStyle: NativeTemplateTextStyle(textColor: dark ? const Color(0xFFC9D5EA) : const Color(0xFF5B6B84), size: 13),
+      ),
+      listener: NativeAdListener(
+        onAdLoaded: (_) {
+          Ads.instance.result('native', widget.placement);
+          _loading = false;
+          _fails = 0;
+          if (mounted) setState(() => _ready = true);
+        },
+        onAdImpression: (_) => Ads.instance.log('native', widget.placement),
+        onAdClicked: (_) => Ads.instance.log('native', widget.placement, click: true),
+        onPaidEvent: (ad, v, _, cur) =>
+            Ads.instance.logPaid('native', widget.placement, ad.adUnitId, v, cur, adSource: ad.responseInfo?.loadedAdapterResponseInfo?.adSourceName),
+        onAdFailedToLoad: (ad, e) {
+          Ads.instance.result('native', widget.placement, error: e.code);
+          ad.dispose();
+          _ad = null;
+          _loading = false;
+          _fails++;
+          if (mounted && _fails < 3) {
+            _retry = Timer(Duration(seconds: 30 * _fails), () {
+              _retry = null;
+              if (mounted) setState(() {});
+            });
+          }
+        },
+      ),
+    )..load();
   }
 
   @override
@@ -767,32 +1044,8 @@ class _AdNativeCardState extends ConsumerState<AdNativeCard> {
     }
     if (!_decided) return const SizedBox.shrink();
     if (_house != null) return HouseCard(ad: _house!);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    _ad ??= NativeAd(
-      adUnitId: c.unit('native'),
-      request: c.request,
-      nativeTemplateStyle: NativeTemplateStyle(
-        templateType: TemplateType.small,
-        cornerRadius: 16,
-        mainBackgroundColor: dark ? const Color(0xFF13233F) : Colors.white,
-        callToActionTextStyle: NativeTemplateTextStyle(textColor: const Color(0xFF0B1F44), backgroundColor: const Color(0xFFF2B233), size: 14),
-        primaryTextStyle: NativeTemplateTextStyle(textColor: dark ? Colors.white : const Color(0xFF0B1F44), size: 15),
-        secondaryTextStyle: NativeTemplateTextStyle(textColor: dark ? const Color(0xFFC9D5EA) : const Color(0xFF5B6B84), size: 13),
-      ),
-      listener: NativeAdListener(
-        onAdLoaded: (_) {
-          Ads.instance.result('native', widget.placement);
-          if (mounted) setState(() => _ready = true);
-        },
-        onAdImpression: (_) => Ads.instance.log('native', widget.placement),
-        onAdClicked: (_) => Ads.instance.log('native', widget.placement, click: true),
-        onAdFailedToLoad: (ad, e) {
-          Ads.instance.result('native', widget.placement, error: e.code);
-          ad.dispose();
-        },
-      ),
-    )..load();
-    if (!_ready) return const SizedBox.shrink();
+    _load(c, Theme.of(context).brightness == Brightness.dark);
+    if (!_ready || _ad == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: ConstrainedBox(
@@ -888,10 +1141,69 @@ Future<void> askBirthYearOnce(BuildContext context, WidgetRef ref, {bool force =
         ),
       ),
     );
+    ref.invalidate(profileProvider);
     ref.invalidate(adsConfigProvider);
     if (under13 && context.mounted) await blockUnder13(context, ref);
   } finally {
     _askingBirthYear = false;
+  }
+}
+
+bool _askingAdsConsent = false;
+
+/// One-time NDPA consent prompt for 18+ free students outside the EEA/UK/Switzerland (D-110, D-190).
+/// Students in the EEA, UK and Switzerland already answer Google's certified UMP consent message instead.
+/// Under-18s are never asked and always receive non-personalised ads.
+Future<void> askPersonalisedAdsOnce(BuildContext context, WidgetRef ref) async {
+  if (_askingAdsConsent || _askingBirthYear || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  final c = ref.read(adsConfigProvider).value ?? AdsConfig.off;
+  final profile = ref.read(profileProvider).value;
+  if (!c.on || !c.personalised || c.askBirthYear || Ads.umpManaged) return;
+  if (profile == null || profile['ads_consent_at'] != null) return;
+  _askingAdsConsent = true;
+  try {
+    var saving = false;
+    Future<void> save(BuildContext ctx, StateSetter set, bool allow) async {
+      if (saving) return;
+      set(() => saving = true);
+      try {
+        await ref.read(supabaseProvider).rpc('set_ads_consent', params: {'p_on': allow});
+        adsConsent = allow;
+        adsConsentChosen = true;
+        ref.invalidate(profileProvider);
+        ref.invalidate(adsConfigProvider);
+      } catch (_) {}
+      if (ctx.mounted) Navigator.pop(ctx);
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Keep SolutionTee CBT free', style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                const Text(
+                  'Allow Google AdMob to show more relevant ads based on your interests? You can change this any time in Settings → Personalised ads.',
+                ),
+                const SizedBox(height: 18),
+                FilledButton(onPressed: saving ? null : () => save(ctx, set, true), child: Text(saving ? 'Saving…' : 'Allow relevant ads')),
+                const SizedBox(height: 8),
+                TextButton(onPressed: saving ? null : () => save(ctx, set, false), child: const Text('Keep generic ads')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  } finally {
+    _askingAdsConsent = false;
   }
 }
 
@@ -1034,10 +1346,62 @@ class _StickyBanner extends ConsumerStatefulWidget {
 
 class _StickyBannerState extends ConsumerState<_StickyBanner> {
   BannerAd? _ad;
+  AdSize? _size;
   bool _ready = false;
+  bool _loading = false;
+  int _fails = 0;
+  Timer? _retry;
+
+  void _load(AdsConfig c, double width) {
+    final unitId = c.unit('banner');
+    if (_ad != null || _loading || _retry != null || _fails >= 3 || !c.format('banner') || unitId.isEmpty) return;
+    _loading = true;
+    unawaited(() async {
+      final size = await _adaptiveBannerSize(width);
+      if (!mounted) return;
+      final banner = BannerAd(
+        adUnitId: unitId,
+        size: size,
+        request: c.request,
+        listener: BannerAdListener(
+          onAdLoaded: (_) {
+            Ads.instance.result('banner', widget.slot);
+            _loading = false;
+            _fails = 0;
+            if (mounted) {
+              setState(() {
+                _size = size;
+                _ready = true;
+              });
+            }
+          },
+          onAdImpression: (_) => Ads.instance.log('banner', widget.slot),
+          onAdClicked: (_) => Ads.instance.log('banner', widget.slot, click: true),
+          onPaidEvent: (ad, v, _, cur) =>
+              Ads.instance.logPaid('banner', widget.slot, ad.adUnitId, v, cur, adSource: ad.responseInfo?.loadedAdapterResponseInfo?.adSourceName),
+          onAdFailedToLoad: (ad, e) {
+            Ads.instance.result('banner', widget.slot, error: e.code);
+            ad.dispose();
+            _ad = null;
+            _loading = false;
+            _fails++;
+            if (mounted && _fails < 3) {
+              _retry = Timer(Duration(seconds: 30 * _fails), () {
+                _retry = null;
+                if (mounted) setState(() {});
+              });
+            }
+          },
+        ),
+      );
+      _ad = banner;
+      await banner.load();
+    }());
+  }
 
   @override
   void dispose() {
+    _retry?.cancel();
     _ad?.dispose();
     super.dispose();
   }
@@ -1045,32 +1409,18 @@ class _StickyBannerState extends ConsumerState<_StickyBanner> {
   @override
   Widget build(BuildContext context) {
     final c = ref.watch(adsConfigProvider).value ?? AdsConfig.off;
-    _ad ??= BannerAd(
-      adUnitId: c.unit('banner'),
-      size: AdSize.banner,
-      request: c.request,
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          Ads.instance.result('banner', widget.slot);
-          if (mounted) setState(() => _ready = true);
-        },
-        onAdImpression: (_) => Ads.instance.log('banner', widget.slot),
-        onAdClicked: (_) => Ads.instance.log('banner', widget.slot, click: true),
-        onAdFailedToLoad: (ad, e) {
-          Ads.instance.result('banner', widget.slot, error: e.code);
-          ad.dispose();
-        },
-      ),
-    )..load();
-    if (!_ready) return const SizedBox.shrink();
+    if (c.sticky == 'off') return const SizedBox.shrink();
+    _load(c, MediaQuery.sizeOf(context).width);
+    if (!_ready || _ad == null) return const SizedBox.shrink();
+    final sz = _size ?? _ad!.size;
     return Padding(
       padding: widget.padding,
       child: SizedBox(
         width: double.infinity,
-        height: _ad!.size.height.toDouble(),
+        height: sz.height.toDouble(),
         child: Center(
           child: SizedBox(
-            width: _ad!.size.width.toDouble(),
+            width: sz.width.toDouble(),
             child: AdWidget(ad: _ad!),
           ),
         ),

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:solutiontee_cbt/core/providers.dart' show adsConsent;
+import 'package:solutiontee_cbt/core/providers.dart' show adsConsent, adsConsentChosen;
 import 'package:solutiontee_cbt/core/ads.dart';
 import 'package:solutiontee_cbt/core/house_ads.dart';
 import 'package:solutiontee_cbt/features/premium/content_offer.dart';
@@ -45,7 +45,7 @@ void main() {
     expect(c.request.nonPersonalizedAds, isTrue, reason: 'under 18: never personalised');
   });
 
-  test('live mode uses the real unit; adults may get personalised ads', () {
+  test('live mode uses real units only; never serves test ads for empty units', () {
     final c = AdsConfig({
       'on': true,
       'test': false,
@@ -53,11 +53,33 @@ void main() {
       'personalised': true,
     });
     expect(c.unit('rewarded'), 'ca-app-pub-1111111111111111/3333333333');
-    expect(c.unit('banner'), startsWith('ca-app-pub-3940256099942544/'), reason: 'an empty unit falls back to a test unit');
-    expect(c.request.nonPersonalizedAds, isTrue, reason: 'adults too: only after they say yes in Settings (D-110)');
+    expect(c.unit('banner'), isEmpty, reason: 'live mode must never fall back to Google sample test ad units');
+    expect(c.request.nonPersonalizedAds, isTrue, reason: 'outside EEA/UK/CH: adults need clear NDPA consent first (D-110)');
     adsConsent = true;
     addTearDown(() => adsConsent = false);
     expect(c.request.nonPersonalizedAds, isFalse);
+  });
+
+  test('EEA/UK/Switzerland UMP consent governs personalised ads for adults, never under-18s', () {
+    final adult = AdsConfig({'on': true, 'test': false, 'personalised': true, 'age_group': 'adult'});
+    final teen = AdsConfig({'on': true, 'test': false, 'personalised': false, 'age_group': 'teen'});
+    Ads.umpManaged = true;
+    adsConsent = false;
+    adsConsentChosen = false;
+    addTearDown(() {
+      Ads.umpManaged = false;
+      adsConsent = false;
+      adsConsentChosen = false;
+    });
+    expect(adult.request.nonPersonalizedAds, isFalse, reason: 'UMP TCF string governs personalised ads without being forced off');
+    expect(teen.request.nonPersonalizedAds, isTrue, reason: 'under-18s never get personalised ads even under UMP');
+    adsConsentChosen = true;
+    expect(adult.request.nonPersonalizedAds, isTrue, reason: 'explicit Settings opt-out overrides even under UMP');
+  });
+
+  test('onPaidEvent revenue micros batch cleanly into pending ad logs', () {
+    Ads.instance.logPaid('banner', 'home_rev_test', 'ca-app-pub-1/2', 4250.0, 'USD');
+    expect(debugPendingAds(), contains('"revenue_micros":4250'));
   });
 
   test('the red line blocks ads while an exam or checkout is open', () {

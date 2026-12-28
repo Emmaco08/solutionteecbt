@@ -64,6 +64,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   bool _birthAsked = false;
+  bool _adsConsentAsked = false;
   @override
   void initState() {
     super.initState();
@@ -276,6 +277,14 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       Future.delayed(const Duration(seconds: 4), () {
         if (mounted) askBirthYearOnce(this.context, ref);
       });
+    } else if (!_adsConsentAsked && ads != null && ads.on && ads.personalised && !ads.askBirthYear && !Ads.umpManaged) {
+      final prof = ref.watch(profileProvider).value;
+      if (prof != null && prof['ads_consent_at'] == null) {
+        _adsConsentAsked = true;
+        Future.delayed(const Duration(seconds: 6), () {
+          if (mounted) askPersonalisedAdsOnce(this.context, ref);
+        });
+      }
     }
     // Maintenance and forced updates are handled for the whole app by AppGate (core/app_gate.dart).
 
